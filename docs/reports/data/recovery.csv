@@ -1,0 +1,3 @@
+"Strategy","Peak","Trough","Recovery","MaxDrawdown","RecoveryStatus","TroughToRecoveryDays","PeakToRecoveryDays","OngoingDays","PeakIsInitialCapital"
+"E",2008-05-20,2009-03-09,2010-10-08,-0.399265429760781,"recovered",578,871,0,FALSE
+"M",2020-02-21,2020-03-23,2021-05-07,-0.184612109244928,"recovered",410,441,0,FALSE
