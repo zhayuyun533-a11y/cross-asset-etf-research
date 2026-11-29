@@ -1,0 +1,485 @@
+---
+title: "跨资产 ETF 策略研究"
+subtitle: "等权配置与 12 个月动量过滤 · 原生 R 历史比较"
+lang: zh-CN
+format:
+  html:
+    embed-resources: true
+    css: report.css
+    toc: true
+    toc-depth: 2
+    number-sections: false
+    theme: cosmo
+    code-fold: true
+    smooth-scroll: true
+    anchor-sections: true
+    page-layout: article
+execute:
+  echo: false
+  warning: false
+  message: false
+params:
+  run_dir: null
+---
+
+```{r}
+#| label: setup
+#| include: false
+stopifnot(requireNamespace("jsonlite",quietly=TRUE),requireNamespace("ggplot2",quietly=TRUE))
+library(ggplot2)
+run_dir <- normalizePath(params$run_dir,mustWork=TRUE)
+manifest_path <- file.path(run_dir,"public_manifest.json")
+if(!file.exists(manifest_path)) manifest_path <- file.path(run_dir,"manifest.json")
+manifest <- jsonlite::fromJSON(manifest_path,simplifyVector=TRUE)
+read_table <- function(name) {
+  path <- file.path(run_dir,paste0(name,".csv"))
+  if(!file.exists(path)) return(data.frame())
+  x <- read.csv(path,stringsAsFactors=FALSE,check.names=FALSE,na.strings=c("","NA"))
+  for(nm in intersect(names(x),c("Date","StartDate","EndDate","Peak","Trough","Recovery","SignalDate","ExecutionDate")))
+    x[[nm]] <- as.Date(x[[nm]])
+  x
+}
+tab_names <- c("summary","portfolio_daily","monthly_returns","annual_returns","rolling_windows",
+ "rolling_comparison","rolling_outcomes","rolling_tradeoffs","drawdown_episodes","recovery",
+ "allocation_summary","allocation_weights","target_allocations","trade_statistics",
+ "etf_annual_returns","etf_max_drawdown","etf_correlations","etf_selection_rates","fee_tables")
+tables <- setNames(lapply(tab_names,read_table),tab_names)
+summary <- tables$summary
+stopifnot(nrow(summary)==2,nrow(tables$portfolio_daily)>0)
+pct <- function(x,digits=1) ifelse(is.na(x),"—",paste0(formatC(100*x,format="f",digits=digits),"%"))
+ppt <- function(x,digits=1) ifelse(is.na(x),"—",paste0(formatC(100*x,format="f",digits=digits)," 个百分点"))
+money <- function(x) ifelse(is.na(x),"—",paste0("$",formatC(x,format="f",digits=0,big.mark=",")))
+esc <- function(x) {
+  x <- as.character(x); x[is.na(x)] <- "—"
+  x <- gsub("&","&amp;",x,fixed=TRUE); x <- gsub("<","&lt;",x,fixed=TRUE)
+  x <- gsub(">","&gt;",x,fixed=TRUE); gsub('"',"&quot;",x,fixed=TRUE)
+}
+html_table <- function(x,caption=NULL,max_rows=Inf) {
+  if(!nrow(x)) {cat('<p class="empty-note">本次区间没有符合条件的记录。</p>');return(invisible(NULL))}
+  original_n <- nrow(x)
+  x <- head(x,max_rows)
+  cat('<div class="table-wrap"><table class="research-table">')
+  if(!is.null(caption)) cat('<caption>',esc(caption),'</caption>',sep="")
+  cat('<thead><tr>',paste0('<th>',esc(names(x)),'</th>',collapse=""),'</tr></thead><tbody>',sep="")
+  for(i in seq_len(nrow(x))) {
+    cells <- vapply(x,function(column) as.character(column[i]),character(1))
+    cat('<tr>',paste0('<td>',esc(cells),'</td>',collapse=""),'</tr>',sep="")
+  }
+  cat('</tbody></table></div>')
+  if(original_n>nrow(x)) cat('<p class="small-note">显示前 ',nrow(x),' 条；全部 ',original_n,' 条记录可在文末下载。</p>',sep="")
+}
+empty_plot <- function(text="当前区间没有完整的滚动窗口") {
+  ggplot()+annotate("text",x=0,y=0,label=text,size=5)+theme_void()
+}
+colors <- c(E="#196d8e",M="#c26337")
+font_family <- if(Sys.info()[["sysname"]]=="Darwin") "PingFang SC" else "sans"
+theme_set(theme_minimal(base_size=12,base_family=font_family)+theme(
+  panel.grid.minor=element_blank(),panel.grid.major.x=element_blank(),
+  plot.background=element_rect(fill="#ffffff",color=NA),legend.position="top",
+  legend.title=element_blank(),strip.text=element_text(face="bold"),
+  plot.margin=margin(12,18,10,10)))
+knitr::opts_chunk$set(fig.width=10,fig.height=4.8,dpi=150,dev="png",dev.args=list(type=if(capabilities("cairo")) "cairo" else getOption("bitmapType")))
+scale_strategy <- function() scale_color_manual(values=colors,labels=c(E="E · 等权",M="M · 动量过滤"))
+e <- summary[summary$Strategy=="E",,drop=FALSE]
+m <- summary[summary$Strategy=="M",,drop=FALSE]
+period <- paste(min(summary$StartDate),"—",max(summary$EndDate))
+capital <- e$InitialCapital
+fee <- e$FeeBP
+historical <- !identical(manifest$input_kind,"synthetic")
+kind_label <- if(historical) "历史价格研究" else "合成数据演示"
+status_label <- function(x) ifelse(x=="recovered","已恢复",ifelse(x=="unrecovered","截至期末未恢复","无回撤"))
+```
+
+```{r}
+#| results: asis
+cat('<div class="study-band"><span>',kind_label,'</span><span>',period,
+    '</span><span>美元计价 · 初始资金 ',money(capital),'</span><span>双边每笔费率 ',fee,' bp</span></div>',sep="")
+if(!historical) cat('<div class="study-note">这是用于检验规则和运行流程的合成价格演示，结果不代表真实 ETF 的历史表现。</div>')
+cat('<p class="lead">对同一组 ETF 比较两条月度配置规则：<strong>E</strong> 始终保持等权，<strong>M</strong> 仅保留过去 12 个月收益严格为正的 ETF，其余份额留作现金。两者使用同一冻结价格快照、相同的交易日期和费用规则。</p>')
+cat('<div class="metric-grid">')
+for(strategy in c("E","M")) {
+  s <- summary[summary$Strategy==strategy,,drop=FALSE]
+  cat('<div class="metric-card ',tolower(strategy),'"><div class="metric-name">',strategy,
+      if(strategy=="E") ' · 等权配置' else ' · 动量过滤','</div><div class="metric-value">',money(s$FinalValue),
+      '</div><div class="metric-description">期末资产 · 累计 ',pct(s$TotalReturn),'</div>',
+      '<div class="metric-pair"><span>年化收益 <b>',pct(s$CAGR),'</b></span><span>最大回撤 <b>',pct(s$MaxDrawdown),'</b></span></div></div>',sep="")
+}
+cat('</div>')
+winner <- if(abs(m$FinalValue-e$FinalValue)<.005) "两策略期末资产基本相同" else
+  paste0(if(m$FinalValue>e$FinalValue) "M" else "E"," 的期末资产较高，差额为 ",money(abs(m$FinalValue-e$FinalValue)))
+cat('<p class="finding">',winner,'。M 相对 E 的累计收益差为 ',ppt(m$TotalReturn-e$TotalReturn),
+    '；最大回撤差为 ',ppt(m$MaxDrawdown-e$MaxDrawdown),
+    '（正值表示 M 回撤较浅）。完整路径与不同入场时点结果见下文。</p>',sep="")
+```
+
+## 资产如何变化
+
+主图按实际美元资产展示；首个交易日发生的建仓费用计入初始本金到期末资产的收益。路径从首次交易收盘后的资产开始，虚线为交易前本金。
+
+```{r}
+#| label: wealth-path
+#| fig-alt: "E 与 M 策略的每日美元资产路径。"
+#| fig-cap: "同一初始资金下的扣费资产路径；现金利息按 0 计。"
+d <- tables$portfolio_daily
+ggplot(d,aes(Date,NAV,color=Strategy))+geom_hline(yintercept=capital,linetype=3,color="#8c9aa5")+
+  geom_line(linewidth=.8)+scale_strategy()+
+  scale_y_continuous(labels=function(x) paste0("$",format(x,big.mark=",",scientific=FALSE,trim=TRUE)))+
+  labs(x=NULL,y="USD")
+```
+
+```{r}
+#| results: asis
+view <- summary[,c("Strategy","TotalReturn","CAGR","Volatility","MaxDrawdown","FinalValue")]
+view[2:5] <- lapply(view[2:5],pct)
+view$FinalValue <- money(view$FinalValue)
+names(view) <- c("策略","累计收益","年化收益","年化波动","最大回撤","期末资产")
+html_table(view)
+```
+
+年化收益按首末观测日期之间的实际天数计算；年化波动采用日收益样本标准差乘以 √252，排除仅包含首日建仓费用的收益行。它们不等同于日历年度收益。
+
+## 日历收益：哪些年份与月份贡献了结果
+
+年度与月度收益按期末资产几何衔接，第一期从交易前本金计起，因此包含首次建仓费用。首月从首次交易收盘开始；首个或最后一个年度可能只是部分年度，不能视作完整全年业绩。
+
+```{r}
+#| label: calendar-returns
+#| fig-alt: "E 与 M 策略的日历年度收益柱状图。"
+#| fig-cap: "日历年度收益；各年度按资产比例衔接，第一年可能为部分年度。"
+a <- tables$annual_returns
+ggplot(a,aes(Period,Return,fill=Strategy))+geom_hline(yintercept=0,color="#bbc5cb")+
+  geom_col(position=position_dodge(width=.8),width=.72)+
+  scale_fill_manual(values=colors,labels=c(E="E · 等权",M="M · 动量过滤"))+
+  scale_y_continuous(labels=pct)+labs(x=NULL,y=NULL)
+```
+
+```{r}
+#| label: monthly-heatmap
+#| fig-alt: "按策略、年份、月份排列的月收益热力图。"
+#| fig-height: 5.4
+#| fig-cap: "月收益热力图：颜色以 0 为中点，便于观察收益集中与连续亏损。完整数值可下载。"
+mo <- tables$monthly_returns
+mo$Year <- substr(mo$Period,1,4)
+mo$Month <- factor(substr(mo$Period,6,7),levels=sprintf("%02d",1:12))
+ggplot(mo,aes(Month,Year,fill=Return))+geom_tile(color="white",linewidth=.5)+
+  facet_wrap(~Strategy,ncol=1)+
+  scale_fill_gradient2(low="#c66b47",mid="#f5f4f0",high="#36829a",midpoint=0,labels=pct)+
+  labs(x=NULL,y=NULL,fill=NULL)+theme(panel.grid=element_blank())
+```
+
+<details><summary>展开年度收益明细</summary>
+
+```{r}
+#| results: asis
+v <- a[,c("Strategy","Period","StartDate","EndDate","Return")]
+v$Return <- pct(v$Return,2)
+names(v) <- c("策略","年度","首个观测日","最后观测日","收益")
+html_table(v)
+```
+
+</details>
+
+## 回撤与恢复：损失有多深，持续多久
+
+最大回撤以历史最高资产为基准，初始现金本金也属于候选高点。下表的美元损失对应**最深百分比回撤的那一次峰谷差**，并非所有回撤中最大的美元差额。
+
+```{r}
+#| label: underwater
+#| fig-alt: "E 与 M 策略相对历史最高资产的每日回撤。"
+#| fig-cap: "相对截至当日最高资产的回撤；0 表示到达或超过前高。"
+ggplot(d,aes(Date,Drawdown,color=Strategy))+geom_hline(yintercept=0,color="#aebcc4")+
+  geom_line(linewidth=.7)+scale_strategy()+scale_y_continuous(labels=pct)+labs(x=NULL,y=NULL)
+```
+
+```{r}
+#| results: asis
+r <- tables$recovery
+v <- merge(summary[,c("Strategy","MaxDrawdown","MaxDrawdownAmount")],r[,setdiff(names(r),"MaxDrawdown"),drop=FALSE],by="Strategy",sort=FALSE)
+cols <- intersect(c("Strategy","MaxDrawdown","MaxDrawdownAmount","Peak","Trough","Recovery","RecoveryStatus","TroughToRecoveryDays","PeakToRecoveryDays","OngoingDays"),names(v))
+v <- v[,cols,drop=FALSE]
+v$MaxDrawdown <- pct(v$MaxDrawdown,2);v$MaxDrawdownAmount <- money(v$MaxDrawdownAmount)
+v$RecoveryStatus <- status_label(v$RecoveryStatus)
+names(v) <- c("策略","最大回撤","对应峰谷美元损失","高点日期","低点日期","恢复日期","状态","低点至恢复天数","高点至恢复天数","未恢复持续天数")[seq_len(ncol(v))]
+html_table(v)
+```
+
+恢复日期是资产首次重新达到该高点的观测日。“截至期末未恢复”表示观察窗口内尚未恢复，空白的恢复时间不应解释为零天。重复高点使用首次最深低点之前最后一次出现的高点；重复低点取首次。仅凭截断的窗口无法推断未来恢复。
+
+<details><summary>展开全部回撤事件，包括期末仍开放的事件</summary>
+
+```{r}
+#| results: asis
+v <- tables$drawdown_episodes
+if(nrow(v)) {
+  v <- v[,intersect(c("Strategy","Episode","Peak","Trough","Recovery","MaxDrawdown","DrawdownAmount","RecoveryStatus","TroughToRecoveryDays","PeakToRecoveryDays","OngoingDays"),names(v)),drop=FALSE]
+  v$MaxDrawdown <- pct(v$MaxDrawdown,2);v$DrawdownAmount <- money(v$DrawdownAmount)
+  v$RecoveryStatus <- status_label(v$RecoveryStatus)
+}
+html_table(v,max_rows=40)
+```
+
+</details>
+
+## 独立入场：持有 36 或 60 个月
+
+每个入场月都从一笔新的本金独立建仓，按该月可知的前月末信号执行，包含自己的初始费用与初始高点。36 个月表示入场月及其后 35 个完整日历月，60 个月同理；只保留 E、M 都能完成的共同窗口。恢复观察在每个窗口末日截止。这些窗口相互重叠，胜出频率是历史描述，不能当作独立样本概率。
+
+```{r}
+#| label: rolling-scatter
+#| fig-alt: "36 和 60 个月配对滚动窗口的 E 与 M 累计收益散点图。"
+#| fig-cap: "每个点代表同一入场月的一对独立回测；对角线上方表示 M 的累计收益更高。"
+rw <- tables$rolling_comparison
+if(nrow(rw)) {
+  ggplot(rw,aes(ETotalReturn,MTotalReturn))+geom_abline(slope=1,intercept=0,color="#a9b8c2",linetype=2)+
+    geom_point(aes(color=MDrawdownAdvantage),size=2.5,alpha=.8)+
+    facet_wrap(~HorizonMonths,labeller=label_both)+
+    scale_color_gradient2(low="#bc6544",mid="#e4e6df",high="#257991",midpoint=0,labels=ppt)+
+    scale_x_continuous(labels=pct)+scale_y_continuous(labels=pct)+
+    labs(x="E · 累计收益",y="M · 累计收益",color="M 回撤优势")
+} else print(empty_plot())
+```
+
+```{r}
+#| results: asis
+o <- tables$rolling_outcomes
+if(nrow(o)) {
+  v <- o[,c("HorizonMonths","Windows","MWinCount","EWinCount","TieCount","MWinFrequency","MLowerDrawdownFrequency","MedianMMinusE")]
+  for(nm in c("MWinFrequency","MLowerDrawdownFrequency")) v[[nm]] <- pct(v[[nm]])
+  v$MedianMMinusE <- ppt(v$MedianMMinusE)
+  names(v) <- c("持有月数","配对窗口","M 收益胜出数","E 收益胜出数","平局数","M 收益胜出频率","M 回撤较浅频率","收益差中位数")
+  html_table(v)
+}
+if(!nrow(rw)) cat('<p class="empty-note">本次研究区间不足以形成完整窗口；此处保留空表，不缩短持有期或借用区间外未来价格。</p>')
+```
+
+```{r}
+#| label: rolling-entry
+#| fig-alt: "按入场月排列的 M 减 E 滚动窗口收益差。"
+#| fig-height: 4.5
+#| fig-cap: "按入场月排列的 M−E 累计收益差；零线以上表示 M 胜出。"
+if(nrow(rw)) {
+  rw$EntryDate <- as.Date(paste0(rw$EntryMonth,"-01"))
+  ggplot(rw,aes(EntryDate,MMinusE))+geom_hline(yintercept=0,color="#9eb1bc",linetype=2)+
+    geom_area(fill="#d8e6e8",alpha=.7)+geom_line(color=colors["M"],linewidth=.7)+
+    facet_wrap(~HorizonMonths,ncol=1,labeller=label_both)+
+    scale_y_continuous(labels=ppt)+labs(x=NULL,y=NULL)
+} else print(empty_plot())
+```
+
+收益较高与回撤较浅是两个不同维度。下表把每个配对窗口放入一个互斥格子，保留收益平局与回撤平局；所有格子的计数合计等于该持有期的有效窗口数。
+
+```{r}
+#| results: asis
+v <- tables$rolling_tradeoffs
+if(nrow(v)) {
+  v <- v[is.na(v$Frequency)|v$Count>0,,drop=FALSE]
+  v$Frequency <- pct(v$Frequency)
+  names(v) <- c("持有月数","收益更高","回撤较浅","有效窗口","窗口数","频率")
+}
+html_table(v)
+```
+
+<details><summary>展开滚动窗口明细</summary>
+
+```{r}
+#| results: asis
+v <- tables$rolling_windows
+if(nrow(v)) {
+  v <- v[,c("Strategy","HorizonMonths","EntryMonth","ExitMonth","TotalReturn","MaxDrawdown","FinalValue","RecoveryStatus")]
+  v$TotalReturn <- pct(v$TotalReturn,2);v$MaxDrawdown <- pct(v$MaxDrawdown,2)
+  v$FinalValue <- money(v$FinalValue);v$RecoveryStatus <- status_label(v$RecoveryStatus)
+}
+html_table(v,max_rows=36)
+```
+
+</details>
+
+## 现金、配置与交易成本
+
+目标现金权重是每月执行时的配置规则；实际现金权重是扣费、价格变化后的每日持仓占比。两者的平均值使用不同的观察频率，不能互换。每笔 ETF 买卖都按成交金额收取费用，现金本身不收交易费，期末按最后收盘估值，不额外假设清仓。
+
+```{r}
+#| label: actual-cash
+#| fig-alt: "E 与 M 策略每日实际现金比例和每月目标现金比例。"
+#| fig-cap: "实线为每日实际现金比例，虚线为月度目标现金比例。"
+cash_target <- tables$target_allocations
+cash_target <- cash_target[cash_target$Ticker=="Cash",,drop=FALSE]
+p <- ggplot(d,aes(Date,CashWeight,color=Strategy))+geom_line(linewidth=.7)
+if(nrow(cash_target)) p <- p+geom_step(data=cash_target,aes(Date,TargetWeight,color=Strategy),linetype=2,linewidth=.5)
+p+scale_strategy()+scale_y_continuous(labels=pct)+labs(x=NULL,y=NULL)
+```
+
+```{r}
+#| results: asis
+v <- tables$allocation_summary
+if(nrow(v)) {
+  v <- v[,c("Strategy","MeanTargetCashWeight","MeanActualCashWeight","TotalCost","CostOfInitialCapital","TotalTurnover","RebalanceCount")]
+  for(nm in c("MeanTargetCashWeight","MeanActualCashWeight","CostOfInitialCapital")) v[[nm]] <- pct(v[[nm]],2)
+  v$TotalCost <- money(v$TotalCost);v$TotalTurnover <- sprintf("%.2f",v$TotalTurnover)
+  names(v) <- c("策略","平均目标现金","平均实际现金","交易费用合计","费用/初始本金","累计双边换手","再平衡次数")
+}
+html_table(v)
+```
+
+```{r}
+#| label: fee-scenarios
+#| fig-alt: "同一冻结价格下各交易费率情景的期末资产。"
+#| fig-cap: "相同冻结价格下重新运行的费率情景；每条路径都自行承担建仓与后续再平衡费用。"
+fees <- tables$fee_tables
+if(nrow(fees)) {
+  ggplot(fees,aes(FeeBP,FinalValue,color=Strategy))+geom_line(linewidth=.7)+geom_point(size=2.4)+
+    scale_strategy()+scale_x_continuous(breaks=sort(unique(fees$FeeBP)))+
+    labs(x="每笔买卖费率 · bp",y="期末资产 · USD")
+}
+```
+
+```{r}
+#| results: asis
+if(nrow(fees)) {
+  rates <- sort(unique(fees$FeeBP))
+  rate_winner <- function(rate) {
+    z <- fees[fees$FeeBP==rate,,drop=FALSE]
+    ee <- z$CAGR[z$Strategy=="E"]; mm <- z$CAGR[z$Strategy=="M"]
+    if(!length(ee)||!length(mm)||is.na(ee)||is.na(mm)) return("无法比较")
+    if(abs(mm-ee)<=1e-12) "持平" else if(mm>ee) "M 年化收益较高" else "E 年化收益较高"
+  }
+  baseline <- if(10 %in% rates) 10 else fee
+  ranking <- vapply(rates,rate_winner,character(1))
+  changed <- rates[ranking!=rate_winner(baseline)]
+  cat('<p class="finding">以 ',baseline,' bp 为基准，',rate_winner(baseline),'。',
+      if(length(changed)) paste0('在 ',paste(changed,collapse=' / '),' bp 下年化收益排名发生变化。') else '本次列出的全部费率情景中，年化收益排名保持一致。',
+      if(fee!=baseline) paste0('本报告主费率 ',fee,' bp 的结果为：',rate_winner(fee),'。') else '',
+      '费用对回撤与恢复的影响见明细；恢复时间按各自扣费后的高点与低点重新计算。</p>',sep='')
+}
+```
+
+<details><summary>展开费用情景与持仓统计</summary>
+
+```{r}
+#| results: asis
+if(nrow(fees)) {
+  cols <- intersect(c("Strategy","FeeBP","TotalReturn","CAGR","MaxDrawdown","FinalValue","TotalFees","RecoveryStatus","TroughToRecoveryDays","PeakToRecoveryDays"),names(fees))
+  v <- fees[,cols,drop=FALSE]
+  for(nm in intersect(c("TotalReturn","CAGR","MaxDrawdown"),names(v))) v[[nm]] <- pct(v[[nm]],2)
+  for(nm in intersect(c("FinalValue","TotalFees"),names(v))) v[[nm]] <- money(v[[nm]])
+  if("RecoveryStatus" %in% names(v)) v$RecoveryStatus <- status_label(v$RecoveryStatus)
+  labels <- c(Strategy="策略",FeeBP="费率 bp",TotalReturn="累计收益",CAGR="年化收益",MaxDrawdown="最大回撤",
+    FinalValue="期末资产",TotalFees="费用合计",RecoveryStatus="恢复状态",TroughToRecoveryDays="低点至恢复天数",PeakToRecoveryDays="高点至恢复天数")
+  names(v) <- unname(labels[names(v)])
+  html_table(v)
+}
+v <- tables$allocation_weights
+if(nrow(v)) for(nm in setdiff(names(v),c("Strategy","Ticker"))) v[[nm]] <- pct(v[[nm]],2)
+html_table(v)
+html_table(tables$trade_statistics)
+```
+
+</details>
+
+## ETF 层面：表现、相关性与入选比例
+
+以下统计使用本次主区间内的各 ETF 调整后收盘价。ETF 直接持有收益不扣策略交易费；首个年度从首个可观测收盘价起算，可能为部分年度，不包含首日收盘前的涨跌。相关性基于共同交易日的日收益，常数价格导致的相关性未定义时留空。
+
+```{r}
+#| label: etf-annual
+#| fig-alt: "各只 ETF 的年度调整后价格收益。"
+#| fig-height: 5.4
+#| fig-cap: "各 ETF 的日历年度价格总收益；首个及最后一个年度可能不完整。"
+ea <- tables$etf_annual_returns
+if(nrow(ea)) ggplot(ea,aes(Period,Return,fill=Ticker))+geom_hline(yintercept=0,color="#aebcc4")+
+  geom_col(width=.75)+facet_wrap(~Ticker,ncol=min(3,length(unique(ea$Ticker))),scales="free_x")+
+  scale_y_continuous(labels=pct)+labs(x=NULL,y=NULL)+theme(legend.position="none")
+```
+
+```{r}
+#| label: etf-correlation
+#| fig-alt: "ETF 共同交易日日收益的相关系数矩阵。"
+#| fig-height: 5.2
+#| fig-cap: "ETF 日收益相关性；灰格表示样本不足或波动为零，无法定义相关系数。"
+co <- tables$etf_correlations
+if(nrow(co)) ggplot(co,aes(TickerA,TickerB,fill=Correlation))+geom_tile(color="white")+
+  geom_text(aes(label=ifelse(is.na(Correlation),"—",sprintf("%.2f",Correlation))),size=3.5)+
+  scale_fill_gradient2(low="#c46a48",mid="#f5f5ef",high="#287a92",limits=c(-1,1),na.value="#e1e5e6")+
+  coord_equal()+labs(x=NULL,y=NULL,fill=NULL)+theme(panel.grid=element_blank())
+```
+
+```{r}
+#| label: selection-rates
+#| fig-alt: "各 ETF 在 M 策略中按月入选的比例。"
+#| fig-height: 3.5
+#| fig-cap: "M 策略中，各 ETF 在有信号的月份被保留的比例；零动量不入选。"
+se <- tables$etf_selection_rates
+if(nrow(se)) ggplot(se,aes(reorder(Ticker,SelectionRate),SelectionRate))+geom_col(fill=colors["M"],width=.65)+
+  coord_flip()+scale_y_continuous(labels=pct,limits=c(0,1))+labs(x=NULL,y=NULL)
+```
+
+```{r}
+#| results: asis
+v <- merge(tables$etf_max_drawdown,tables$etf_selection_rates,by="Ticker",sort=FALSE)
+if(nrow(v)) {
+  v <- v[,c("Ticker","TotalReturn","MaxDrawdown","SelectedMonths","EligibleMonths","SelectionRate")]
+  for(nm in c("TotalReturn","MaxDrawdown","SelectionRate")) v[[nm]] <- pct(v[[nm]],2)
+  names(v) <- c("ETF","区间累计收益","最大回撤","入选月数","信号月数","入选比例")
+}
+html_table(v)
+```
+
+## 数据、规则与下载
+
+```{r}
+#| results: asis
+provider <- manifest$source$provider
+if(is.null(provider)) provider <- "见来源记录"
+verification <- manifest$source$verification
+if(is.null(verification)) verification <- "见本次运行的来源说明"
+retrieved <- manifest$retrieved_at
+if(is.null(retrieved)) retrieved <- if(historical) "未记录；请参阅本地来源记录" else "本地确定性生成，无下载"
+price_field <- manifest$source$price_field
+if(is.null(price_field)) price_field <- manifest$price_field
+if(is.null(price_field)) price_field <- "调整后收盘价（CSV 输入；调整口径见来源记录）"
+analysis_version <- if(is.null(manifest$R_version)) "未记录" else paste0("R ",manifest$R_version)
+analysis_packages <- if(is.null(manifest$packages)) "未记录" else paste(paste(names(manifest$packages),unlist(manifest$packages)),collapse=" / ")
+render_packages <- paste(vapply(c("ggplot2","knitr","jsonlite"),function(package)
+  paste(package,as.character(utils::packageVersion(package))),character(1)),collapse=" / ")
+quarto <- Sys.which("quarto")
+quarto_version <- if(nzchar(quarto)) tryCatch(system2(quarto,"--version",stdout=TRUE,stderr=FALSE),error=function(e) "未记录") else "未记录"
+meta <- data.frame(项目=c("输入类型","数据来源","来源状态","来源获取日期","价格字段","ETF","研究区间","主费率","初始资金","现金利息",
+                         "研究软件版本","分析环境","分析依赖版本","报告渲染版本","价格快照 SHA-256"),
+  说明=c(kind_label,as.character(provider),as.character(verification),as.character(retrieved),as.character(price_field),
+    paste(manifest$tickers,collapse=" / "),period,paste0(fee," bp"),money(capital),"0",
+    if(is.null(manifest$software_version)) "未记录" else as.character(manifest$software_version),analysis_version,analysis_packages,
+    paste0("Quarto ",paste(quarto_version,collapse=" ")," / ",render_packages),as.character(manifest$price_sha256)),stringsAsFactors=FALSE)
+html_table(meta)
+```
+
+信号取前一实际共同月末收盘价相对 12 个月前月末的收益；只有严格大于零的 ETF 才在 M 中保留 1/N。配置于信号月之后首个共同交易日收盘执行，原持仓先获得执行日的价格变化，再按扣费后的资产配置。所有费用情景使用同一价格快照。历史研究以事后选定的 ETF 集合为条件，未消除标的选择偏差；调整后价格依赖数据源的公司行动处理。
+
+本报告是本次初始资金下重新计算的路径。项目中先前以 **600 美元**为本金的研究属于归档结果，不能把其金额直接当作本次资产路径。原始 ETF 逐日价格、下载响应及私人文件路径不嵌入报告；下面仅提供衍生研究表。
+
+```{r}
+#| results: asis
+labels <- c(summary="主区间汇总",portfolio_daily="组合每日资产",monthly_returns="组合月收益",annual_returns="组合年度收益",
+ rolling_windows="全部独立滚动窗口",rolling_comparison="配对窗口比较",rolling_outcomes="窗口频率统计",rolling_tradeoffs="收益与回撤联合分组",
+ drawdown_episodes="全部回撤事件",recovery="最深回撤恢复",allocation_summary="现金与成本汇总",allocation_weights="目标与实际权重统计",
+ target_allocations="月度目标配置",trade_statistics="交易统计",etf_annual_returns="ETF 年收益",etf_max_drawdown="ETF 回撤",
+ etf_correlations="ETF 相关性",etf_selection_rates="ETF 入选比例",fee_tables="全部费率情景")
+base_url <- manifest$data_base_url
+has_online_files <- !is.null(base_url) && length(base_url)==1 && nzchar(base_url)
+if(has_online_files) base_url <- sub("/$","",base_url)
+cat('<div class="download-grid">')
+for(name in tab_names) {
+  path <- file.path(run_dir,paste0(name,".csv"))
+  if(!file.exists(path)) next
+  payload <- jsonlite::base64_enc(readBin(path,"raw",n=file.info(path)$size))
+  payload <- gsub("[\r\n]","",payload)
+  cat('<div class="download-item"><span>',labels[name],'</span><a download="',name,'.csv" href="data:text/csv;base64,',payload,
+      '">下载 CSV</a>',sep="")
+  if(has_online_files) cat('<a class="published-link" href="',esc(paste0(base_url,"/",name,".csv")),'">在线文件</a>',sep="")
+  cat('</div>')
+}
+cat('</div><p class="small-note">“下载 CSV”已嵌入此 HTML，离线可用。',
+  if(has_online_files) '“在线文件”链接到与报告一起发布的相对数据目录。' else '',
+  'CSV 中的收益、权重、换手使用小数，例如 0.10 表示 10%。</p>',sep="")
+```
+
+<div class="report-footer">跨资产 ETF 策略研究 · E / M · 原生 R 与 Quarto · 历史比较不保证未来表现</div>
