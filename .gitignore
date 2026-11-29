@@ -8,3 +8,10 @@ dist/
 runs/
 local-data/
 .DS_Store
+.Rhistory
+.RData
+.Ruserdata
+.Rproj.user/
+r/report.html
+r/report_files/
+r/.quarto/
