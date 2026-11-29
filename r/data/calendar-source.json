@@ -1,0 +1,9 @@
+{
+  "calendar": "XNYS",
+  "provider": "exchange_calendars",
+  "version": "4.13.2",
+  "reference_url": "https://github.com/gerrymanoim/exchange_calendars",
+  "first_session": "1990-01-02",
+  "last_session": "2026-12-31",
+  "exported_date": "2026-11-29"
+}
