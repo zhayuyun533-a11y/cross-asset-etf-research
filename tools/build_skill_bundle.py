@@ -18,6 +18,7 @@ SKILL_FILES = (
     "references/price-only.md",
     "references/runtime.md",
     "references/market-data.md",
+    "references/r-workflow.md",
 )
 ENGINE_MODULES = (
     "__init__.py",
@@ -30,6 +31,11 @@ ENGINE_MODULES = (
     "market_data.py",
 )
 CASE_STUDY_FILES = ("case-study.md", "holdout-drawdown.png")
+R_FILES = (
+    "core.R", "market_data.R", "demo.R", "analysis.R", "run.R", "setup.R",
+    "example.R", "report.qmd", "report.css", "data/us_sessions.csv",
+    "data/calendar-source.json",
+)
 
 
 def _validate_source_path(root, source):
@@ -88,6 +94,8 @@ def build_skill_bundle(destination, *, project_root=None):
         _copy_file(root, root / "LICENSE", skill / "LICENSE")
         for filename in CASE_STUDY_FILES:
             _copy_file(root, source_docs / filename, skill / "references" / filename)
+        for filename in R_FILES:
+            _copy_file(root, root / "r" / filename, skill / "assets" / "r" / filename)
 
         archive = staging / f"{SKILL_NAME}.zip"
         with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as output:
