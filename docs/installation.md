@@ -1,6 +1,6 @@
 # 在 Codex 中安装
 
-准备一个可在 Codex 中打开的本地项目目录，以及 **Python 3.11 或更新版本**。本发布版在 Python 3.14 上验证。首次安装回测环境需要访问 Python 包索引，或已有一套适合当前操作系统和 Python 版本的离线安装包。
+这个 Skill 自带原生 R 路线和原 Python 路线。新用户建议先用 **R 合成示例**跑通，再使用真实行情。R 路线无需 Python；生成 HTML 报告另外需要 Quarto。只想在 RStudio 中使用仓库代码，可以直接看 [R / RStudio 使用说明](r-guide.md)。
 
 ## 1. 放好 Skill 文件夹
 
@@ -12,24 +12,70 @@
     └── skills/
         └── cross-asset-etf-research/
             ├── SKILL.md
+            ├── agents/
             ├── assets/
+            │   ├── r/
+            │   └── engine/
             ├── references/
             └── scripts/
 ```
 
-在 Codex 中打开这个项目。如果当前会话没识别到新 Skill，重新打开项目或开始新会话。[Codex 官方 Skill 安装位置](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills)
+在 Codex 中打开这个项目。如果当前会话没识别到新 Skill，重新打开项目或开始新会话。如果使用 GitHub 仓库源码，直接打开仓库根目录即可，其中已包含 `.agents/skills/cross-asset-etf-research`。
 
-如果使用 GitHub 仓库源码，直接在 Codex 中打开仓库根目录即可。源码里已经包含 `.agents/skills/cross-asset-etf-research`。
+## 2. 准备 R 环境
 
-## 2. 安装回测环境
+先安装 [R](https://cran.r-project.org/)。安装后，在终端确认 `Rscript --version` 能找到它。RStudio 是可选的交互界面；Codex 运行时使用 R 自带的 `Rscript`。
 
-在项目目录中用以下命令创建一个新的回测环境。先用版本命令确认所选解释器。以下命令以 Python 3.14 为例。
+**使用仓库源码时**，在仓库根目录执行：
+
+```bash
+Rscript r/setup.R
+Rscript r/run.R demo --output-dir runs/r-demo
+```
+
+**使用解压后的 Skill 时**，在目标项目根目录执行：
+
+```bash
+Rscript .agents/skills/cross-asset-etf-research/assets/r/setup.R
+Rscript .agents/skills/cross-asset-etf-research/assets/r/run.R demo --output-dir runs/r-demo
+```
+
+Windows PowerShell 中也可使用以上命令；若 `Rscript` 未加入系统路径，使用实际安装位置，例如 `& "C:\实际安装位置\Rscript.exe" ...`。
+
+安装脚本从 CRAN 安装 `jsonlite`、`digest`、`ggplot2`、`knitr` 和 `rmarkdown`。首次安装需要网络访问 CRAN；已安装依赖后，合成示例可以离线运行。合成输入和研究输出会清楚标记为 `synthetic`。不要把合成数据结果当成历史发现。每次运行选择新的输出目录。
+
+需要 HTML 时，再按 [Quarto 官方安装说明](https://quarto.org/docs/get-started/)安装 Quarto。CSV 研究结果的生成不依赖 Quarto。直接运行 R 的完整示例、真实数据步骤和报告导出见 [R 使用说明](r-guide.md)。
+
+## 3. 在 Codex 中先跑合成示例
+
+把下面的请求发给 Codex：
+
+> 用 $cross-asset-etf-research 的 R 路线跑合成示例，初始资金 10,000 美元，并用通俗的话解释年化收益、最大回撤和恢复情况。告诉我结果在哪里。
+
+跑通后再换成真实行情：
+
+> 用 $cross-asset-etf-research 的 R 路线比较 DBC、EFA、GLD、IEF、SPY、VNQ 在 2008–2025 年的表现。初始资金 10,000 美元，每边费用 0.10%，保存行情快照，生成完整区间和每月独立入场 36 / 60 个月的结果，并导出 HTML 报告。
+
+只有费率变化时，要求复用上次保存的行情：
+
+> 复用上次的价格快照和设置，把每边费率改成 0.25%。并列比较 0.10% 和 0.25%，先说明收益、回撤和恢复的判断是否改变。
+
+## 4. 读取结果和复跑
+
+R 路线的 `summary.csv`、`recovery.csv` 和 `manifest.json` 分别提供主要结果、最大回撤恢复事件和运行来源。`portfolio_daily.csv` 可检查每日组合净值、费用和现金权重。滚动窗口、年度收益及单只 ETF 统计见 [结果文件表](r-guide.md#结果文件)。CSV 中收益和回撤使用小数，`-0.05` 即 `−5%`。
+
+真实行情比较请保留本次 `prices.csv`、`provenance.json` 和运行目录。只改费用时使用相同的价格文件、标的、日期、初始资金和交易规则，在新目录输出。公开分享时使用报告及派生 CSV；原始行情、供应商响应和私人记录留在本地。
+
+## 原 Python 路线（兼容保留）
+
+已有 Python 用户可以继续使用 Python 3.11 或更新版本；原发布版在 Python 3.14 上验证。首次安装需要 Python 包索引，或当前操作系统和 Python 版本适用的离线安装包。
 
 **macOS 或 Linux**
 
 ```bash
 python3 --version
 python3 .agents/skills/cross-asset-etf-research/scripts/setup_runtime.py .venv
+.venv/bin/python -m etf_backtest.demo runs/python-demo
 ```
 
 **Windows PowerShell**
@@ -37,45 +83,9 @@ python3 .agents/skills/cross-asset-etf-research/scripts/setup_runtime.py .venv
 ```powershell
 py -3.14 --version
 py -3.14 .agents/skills/cross-asset-etf-research/scripts/setup_runtime.py .venv
+& ".venv\Scripts\python.exe" -m etf_backtest.demo runs/python-demo
 ```
 
-脚本会输出环境中的 Python 路径。若 `.venv` 已存在，给新环境换一个目录名。无网络时，可为 pip 提供本地依赖包目录。相关命令见[离线安装说明](../.agents/skills/cross-asset-etf-research/references/runtime.md)。
+脚本会输出之后应使用的 Python 路径。如果 `.venv` 已存在，请为新环境换一个名字。离线安装和运行说明见 [环境说明](../.agents/skills/cross-asset-etf-research/references/runtime.md)。Python 原输出包括 `performance.csv`、`fee_sensitivity.csv`、`drawdowns.csv`、`drawdown_events.csv` 和 `run_manifest.json`；指定额外费用时还有 `fee_comparison.csv`。
 
-## 3. 先跑合成示例
-
-把下面的请求发给 Codex。
-
-> 用 $cross-asset-etf-research 跑合成示例，并用通俗的话解释年化收益、最大回撤和恢复情况。告诉我结果在哪里。
-
-成功时，Skill 会保存生成的 `prices.csv` 和含回测结果的 `results/`。在 `results/run_manifest.json` 中可以看到输入类型 `synthetic`。如果想从终端验证安装，也可以在项目目录运行下面的命令。
-
-**macOS 或 Linux**
-
-```bash
-mkdir -p runs
-.venv/bin/python -m etf_backtest.demo runs/my-first-demo
-```
-
-**Windows PowerShell**
-
-```powershell
-New-Item -ItemType Directory -Path runs -Force
-& ".venv\Scripts\python.exe" -m etf_backtest.demo runs/my-first-demo
-```
-
-再次运行时，请换一个新的输出目录名。
-
-## 4. 读结果和复跑
-
-| 文件 | 内容 |
-| --- | --- |
-| `performance.csv` | 0.10% 主情景下的累计收益、年化收益、年化波动率和最大回撤 |
-| `fee_sensitivity.csv` | 各档费率下的年化收益和两组收益差 |
-| `drawdown_events.csv` | 各策略的峰值日期、谷值日期、恢复日和恢复用时 |
-| `drawdowns.csv` | 逐日回撤 |
-| `run_manifest.json` | 输入类型、日期、费率、价格文件指纹和可用的来源记录 |
-| `fee_comparison.csv` | 指定额外费率时，对照 0.10% 的年化收益、最大回撤和恢复情况 |
-
-CSV 里的收益和回撤用小数表示，`-0.05` 即 `−5%`。真实行情比较请保留本次 `prices.csv`、来源记录和运行清单。用同一份行情复跑费率或结果时，选择新的输出目录。
-
-[返回首页，继续做 SPY、IEF 和 GLD 的历史比较](../README.md#2-比较真实历史行情)
+[返回首页](../README.md) · [查看在线研究报告](https://zhayuyun533-a11y.github.io/cross-asset-etf-research/)
