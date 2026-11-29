@@ -33,6 +33,7 @@ def project(tmp_path):
         ".agents/skills/cross-asset-etf-research/references/methodology.md": "Methodology\n",
         ".agents/skills/cross-asset-etf-research/references/price-only.md": "Price-only comparison\n",
         ".agents/skills/cross-asset-etf-research/references/runtime.md": "Runtime setup\n",
+        ".agents/skills/cross-asset-etf-research/references/r-workflow.md": "Native R workflow\n",
         ".agents/skills/cross-asset-etf-research/references/market-data.md": "Market data\n",
         ".agents/skills/cross-asset-etf-research/__pycache__/setup.pyc": "cache",
         ".agents/skills/cross-asset-etf-research/.venv/private.txt": "environment",
@@ -52,6 +53,8 @@ def project(tmp_path):
         "LICENSE": "MIT license fixture\n",
         "pyproject.toml": (REPO / "pyproject.toml").read_text(encoding="utf-8"),
     }
+    for relative in ("core.R", "market_data.R", "demo.R", "analysis.R", "run.R", "setup.R", "example.R", "report.qmd", "report.css", "data/us_sessions.csv", "data/calendar-source.json"):
+        files[f"r/{relative}"] = "R fixture\n"
     for relative, text in files.items():
         path = root / relative
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -66,7 +69,7 @@ def test_exports_source_runtime_and_canonical_references_without_local_data(buil
     expected = {
         "SKILL.md", "agents/openai.yaml", "scripts/setup_runtime.py",
         "references/methodology.md", "references/price-only.md", "references/runtime.md",
-        "references/market-data.md",
+        "references/market-data.md", "references/r-workflow.md",
         "references/case-study.md",
         "references/holdout-drawdown.png", "LICENSE",
         "assets/engine/pyproject.toml", "assets/engine/LICENSE",
@@ -79,6 +82,7 @@ def test_exports_source_runtime_and_canonical_references_without_local_data(buil
         "assets/engine/src/etf_backtest/demo.py",
         "assets/engine/src/etf_backtest/market_data.py",
     }
+    expected.update(f"assets/r/{name}" for name in ("core.R", "market_data.R", "demo.R", "analysis.R", "run.R", "setup.R", "example.R", "report.qmd", "report.css", "data/us_sessions.csv", "data/calendar-source.json"))
     actual = {path.relative_to(skill).as_posix() for path in skill.rglob("*") if path.is_file()}
     assert actual == expected
     assert (skill / "assets/engine/pyproject.toml").read_bytes() == (project / "pyproject.toml").read_bytes()
