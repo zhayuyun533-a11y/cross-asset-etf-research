@@ -1,4 +1,21 @@
-# Set up and invoke the local engine
+# Set up and invoke the local engines
+
+## Native R (default for new research)
+
+Use a locally installed R interpreter. Resolve the actual Skill directory first. If it contains `assets/r/run.R`, use its absolute `assets/r/` path as `<r-directory>`. In a source checkout, use the repository's `r/` next to `pyproject.toml`; the Skill lives at `.agents/skills/cross-asset-etf-research` under that root. Do not assume the current working directory contains the Skill's code.
+
+```bash
+Rscript --version
+Rscript "<r-directory>/setup.R"
+Rscript "<r-directory>/run.R" --help
+Rscript "<r-directory>/run.R" demo --output-dir "runs/r-demo"
+```
+
+If `Rscript` is not on the executable search path, use its actual absolute path. On Windows PowerShell, precede a quoted executable path with `&`. `setup.R` installs `jsonlite`, `digest`, `ggplot2`, `knitr` and `rmarkdown` from CRAN. Initial setup needs CRAN access or packages already installed locally; subsequent synthetic runs need no download. Real historical runs use the bundled US session calendar without Python. HTML rendering additionally requires the [Quarto CLI](https://quarto.org/docs/get-started/); missing Quarto does not prevent CSV generation.
+
+Use [R workflow](r-workflow.md) for downloading, comparing, fee reruns, RStudio and report export. Always invoke `.R` files through `Rscript` or R's `source()`. If a required interpreter/package is unavailable, report the actual setup error; do not claim the example ran. Saved research tables remain readable.
+
+## Python compatibility route
 
 Use Python 3.11 or newer. This release was tested with Python 3.14. Reuse an environment already installed for this copy of the Skill, typically `.venv/bin/python` on macOS or Linux and `.venv/Scripts/python.exe` on Windows. Check that `"<environment-python>" -m etf_backtest compare --help` includes `--fee-bp` and `--verify-us-calendar`. If it does not, set up a fresh environment from this release. Use the exact Python path for every run.
 
@@ -33,6 +50,6 @@ The source checkout maintains one engine under `src/etf_backtest`. Build a copy 
 python tools/build_skill_bundle.py "<new-bundle-parent>"
 ```
 
-The result contains `cross-asset-etf-research/` and `cross-asset-etf-research.zip`. It includes local engine source and reference materials. Historical price snapshots and development weight files remain separate user inputs. Unzip the complete folder when using the zip.
+The result contains `cross-asset-etf-research/` and `cross-asset-etf-research.zip`. It includes native R source, its US session calendar and report template under `assets/r/`, Python source under `assets/engine/`, and the reference materials. Historical price snapshots and development weight files remain separate user inputs. Unzip the complete folder when using the zip. Building the release bundle uses Python; installing and running its R route does not.
 
-For a project-local installation, place the complete `cross-asset-etf-research` folder under that project's `.agents/skills/`. Codex's official local Skill locations and discovery behavior are documented in [Build skills](https://learn.chatgpt.com/docs/build-skills#where-codex-loads-local-skills). Invocation depends on the host's available Python and shell access.
+For a project-local installation, place the complete `cross-asset-etf-research` folder under that project's `.agents/skills/`. Invocation depends on the host's available interpreter and shell access. No other Skill or connector is required.

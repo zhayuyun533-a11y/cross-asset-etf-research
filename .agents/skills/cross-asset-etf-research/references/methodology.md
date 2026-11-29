@@ -1,4 +1,6 @@
-# Research protocol
+# Archived 600-unit Python research protocol
+
+This reference describes the original six-ETF archive, not the fresh-capital R study. For the R route and independently initialized 36/60-month cohorts, use [R workflow](r-workflow.md). Keep archived figures labeled with this protocol and its original snapshot.
 
 The engine fixes a six ETF universe in the order DBC, EFA, GLD, IEF, SPY and VNQ, with Cash as the remaining balance. The protocol version is six-etf-em-2008-2025-v1.
 
