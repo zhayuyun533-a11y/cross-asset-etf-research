@@ -1,6 +1,6 @@
 # 在 Codex 中安装
 
-这个 Skill 自带原生 R 路线和原 Python 路线。新用户建议先用 **R 合成示例**跑通，再使用真实行情。R 路线无需 Python；生成 HTML 报告另外需要 Quarto。只想在 RStudio 中使用仓库代码，可以直接看 [R / RStudio 使用说明](r-guide.md)。
+这个 Skill 自带原生 R 路线和原 Python 路线，并提供可选 Stata 统计模块。新用户建议先用 **R 合成示例**跑通，再使用真实行情。R 回测与普通 HTML 报告无需 Python；HTML 另需 Quarto。可选 Stata 模块需本机有效的 Stata 19 或更新版本及 Python 3.11 或更新版本。只想在 RStudio 中使用仓库代码，可以直接看 [R / RStudio 使用说明](r-guide.md)。
 
 ## 1. 放好 Skill 文件夹
 
@@ -15,6 +15,7 @@
             ├── agents/
             ├── assets/
             │   ├── r/
+            │   ├── stata/
             │   └── engine/
             ├── references/
             └── scripts/
@@ -67,6 +68,16 @@ Ubuntu / Debian 从源码安装报告依赖时，如果提示找不到 `uv.h`，
 R 路线的 `summary.csv`、`recovery.csv` 和 `manifest.json` 分别提供主要结果、最大回撤恢复事件和运行来源。`portfolio_daily.csv` 可检查每日组合净值、费用和现金权重。滚动窗口、年度收益及单只 ETF 统计见 [结果文件表](r-guide.md#结果文件)。CSV 中收益和回撤使用小数，`-0.05` 即 `−5%`。
 
 真实行情比较请保留本次 `prices.csv`、`provenance.json` 和运行目录。只改费用时使用相同的价格文件、标的、日期、初始资金和交易规则，在新目录输出。公开分享时使用报告及派生 CSV；原始行情、供应商响应和私人记录留在本地。
+
+## 5. 按需加入 Stata
+
+Stata 不影响前面的默认流程。需要统计附录时，先自行安装并激活 **Stata 19 或更新版本**。使用个人或学校提供的有效许可；学校账号能否获得许可，以所属机构规定为准。这个项目不分发 Stata 安装程序、授权信息或账号，也不要求向 Codex 提供这些信息。
+
+Stata 模块使用本项目的 Python 3.11 或更新版本环境（含 NumPy、pandas）准备输入、调用本机 Stata 并核对结果；统计计算在 Stata 中执行。源码用户可在自己的 Python 环境中运行 `python3 -m pip install -e .` 安装项目依赖；独立 Skill 用户按下方“原 Python 路线”的安装步骤准备环境，再使用其打印的 Python 路径。源码入口是 `stata/run.py`，独立 Skill 的入口是 `.agents/skills/cross-asset-etf-research/assets/stata/run.py`。可以把这条请求发给 Codex：
+
+> 在本机 Stata 可用时，用 $cross-asset-etf-research 对刚才的 R 合成结果做统计复核，解释每月 M 减 E 的平均差和 95% 区间，并把附录加入 HTML。如果月份不足，只描述结果并说明原因。
+
+找不到 Stata 时应提供实际可执行文件的完整路径，不要提供许可证或账号。许可未激活时，先在 Stata 自己的界面完成激活；此时 R 结果仍可正常阅读。完整命令、公开六只 ETF 离线练习和输出文件说明见 [Stata 使用说明](stata-guide.md)。
 
 ## 原 Python 路线（兼容保留）
 

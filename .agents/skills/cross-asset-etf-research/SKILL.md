@@ -1,31 +1,36 @@
 ---
 name: cross-asset-etf-research
-description: Use when comparing historical monthly equal-weight and 12-month absolute-momentum strategies for US-listed USD ETFs, studying independent 36/60-month entry windows, changing trading fees or initial capital, checking drawdown recovery, using the native R/RStudio research workflow, or running the bundled synthetic demo.
+description: Use when comparing historical equal-weight and 12-month momentum strategies for US-listed USD ETFs, studying monthly entry windows or recovery, changing fees or capital, running native R examples and HTML reports, or adding optional native Stata metric replication and paired monthly-return inference.
 ---
 
 # 跨资产 ETF 策略研究助手
 
-Compare E (monthly equal weight) and M (12-month absolute momentum) using the bundled native R engine. M retains `1/N` in an ETF only when momentum is strictly positive; remaining sleeves stay in zero-interest cash. Both use identical adjusted closes, execution dates and per-side fees. The original Python engine and archived 600-unit study remain available.
+使用原生 R 引擎比较 E（每月等权）与 M（12 个月绝对动量）。M 仅给动量严格大于零的 ETF 保留 `1/N`，其余份额留在零息现金。两组使用相同复权价格、执行日期与每边费用。保留原 Python 引擎和 600 单位归档研究；本机 Stata 是可选的统计复核与月度收益差研究模块。
 
-## Select the workflow
+## 选择流程
 
-- **First run or R / RStudio.** Prefer R for new research and HTML reports. Resolve the local or bundled R directory using [runtime setup](references/runtime.md), then follow [R workflow](references/r-workflow.md). Run the synthetic demo before obtaining real prices when verifying a new installation. Label fictional inputs and results as synthetic. R needs no Python or other Skill.
-- **New historical comparison.** Use the user's US-listed USD ETFs and inclusive start/end months; bare years mean January through December. Default initial capital is USD 10,000, editable without changing rules. Use a user-supplied adjusted-close CSV of verifiable origin when available; otherwise obtain Yahoo Finance prices. Read [market data](references/market-data.md) for provenance, listings, currency and coverage checks. R historical runs verify the bundled US session calendar automatically.
-- **Change fee, capital or replay.** Locate the frozen CSV, provenance and manifest. Match the price fingerprint and preserve the other settings. R retains its inputs under `<run>/_inputs/`. Run in a fresh output directory. A new fee is `--fee-bp` (0.25% = 25 bp per side); compare its rows with 10 bp in `fee_tables.csv`. If frozen inputs are missing, request the saved files; a new download is a separate comparison.
-- **Python or archived study.** Respect an explicit Python preference and use [Python comparison](references/price-only.md) plus [runtime setup](references/runtime.md). Explain the archived case using bundled `references/case-study.md` or source `docs/case-study.md`. Replay the original 600-unit continuous path only when requested, following [archived protocol](references/methodology.md). Keep its figures distinct from fresh R results.
+- **首次使用、R / RStudio。** 新研究和 HTML 默认走 R。按[环境说明](references/runtime.md)定位源码或安装包的 R 目录，再读 [R 流程](references/r-workflow.md)。检查新安装时先跑合成示例，再获取真实行情；明确标注虚构输入和结果。普通 R 流程无需 Python 或 Stata。
+- **新的历史比较。** 使用用户指定的美国上市、美元计价 ETF 和起止月份；仅给年份时包含当年 1–12 月。默认初始资金 10,000 美元，可修改。优先使用来源可核验的用户复权 CSV，否则获取 Yahoo Finance 行情。按[行情说明](references/market-data.md)核验来源、上市地、币种与覆盖。R 自动检查内附美国交易日历。
+- **改变费用、资金或复跑。** 定位原冻结 CSV、来源记录和清单，核对价格指纹，保留其他设置。R 输入位于 `<run>/_inputs/`，输出选择新目录。费率用 `--fee-bp`，0.25% 即每边 25 bp；在 `fee_tables.csv` 与 10 bp 对照。缺失原快照时索取保存文件；重新下载应视为另一份比较。
+- **Stata 复核或统计研究。** 用户需要 Stata 学习、指标复核或月度收益差区间时，读 [Stata 流程](references/stata-workflow.md)。从现有 R 派生结果开始，不重新下载价格或改变持仓；需要有效的本机 Stata 19 或更新版本及 Python 入口。Stata 不可用时说明实际原因，仍可阅读 R 结果。不能声称已经运行 Stata，也不索取许可或账号。
+- **Python 或归档研究。** 用户明确选择 Python 时，读 [Python 比较](references/price-only.md)及[环境说明](references/runtime.md)。归档解释使用安装包的 `references/case-study.md` 或源码的 `docs/case-study.md`。仅在用户要求时按[归档规则](references/methodology.md)复跑原 600 单位连续路径，数字与新 R 研究分别标注。
 
-## Execute and check
+## 执行与检查
 
-Use `Rscript "<r-directory>/run.R"`, or the exact Python environment path for Python. An installed Skill may be outside the current project; resolve its absolute location rather than assuming `r/` exists in the working directory. Verify the exit status and actual output manifest before reporting success.
+通过 `Rscript "<r-directory>/run.R"` 调用 R；Python 使用实际环境路径。Skill 可能安装在当前项目之外，先确认绝对位置，不假定工作目录内存在 `r/`。报告成功前检查退出状态与实际输出清单；Stata 还需入口完成文件指纹及跨语言核对。
 
-Keep the requested basket and end month. If history is insufficient, report affected ETFs/dates and the earliest verified candidate start; wait for confirmation before narrowing the window. Do not replace prices, shorten dates or drop symbols silently.
+保留用户篮子和结束月份。历史不足时报告具体 ETF、缺失日期及影响，给出最早已验证候选起始月，等用户确认后再缩短区间。不悄悄补价格、改日期或删标的。
 
-R exports independent monthly-entry 36/60-month cohorts. Each starts from cash with its own entry fee and pre-fee capital high; use the same complete eligible windows for E/M. Recovery is censored at each window's end. Overlapping windows describe this sample, not independent observations or a future win probability. Read the rolling tables instead of treating slices of a continuous path as new investments.
+R 的 36 / 60 个月窗口按月独立入场，每个从现金重新开始，包含自身建仓费和扣费前资金高点。E / M 使用相同完整窗口，恢复观察止于该窗口末。读取滚动表，不把连续净值切片当成新投资。重叠窗口仅描述样本，不是独立观测或未来胜率，也不用于普通独立样本 t 检验。
 
-## Explain and deliver
+## 解释与交付
 
-Lead in the user's language with which strategy earned the higher net CAGR and which had the smaller maximum drawdown. Compare recovery separately: own peak, trough, recovery date, trough-to-recovery days, then peak-to-recovery days. Label unrecovered events “截至期末未恢复” in Chinese and distinguish no-drawdown paths. Two unrecovered paths do not establish which recovered faster.
+先用用户的语言说明哪组扣费后年化复合收益更高、哪组最大回撤更浅。最大回撤解释为“从此前高点到低点，最多跌了多少”。恢复分别使用各自峰、谷和首次恢复日，先说触底到恢复，再说见顶到恢复。未恢复写“截至期末未恢复”，与无回撤区分；两组都未恢复时不能判断谁恢复更快。
 
-Default reporting uses 10 bp per side. Show the 0/5/10/20 bp comparison and whether return ranking changes. For a requested fee, lead with changes versus 10 bp, then show both. In R, `summary.csv`, rolling tables and HTML use the requested fee; `fee_tables.csv` contains the baseline and all fee scenarios. Python's original `performance.csv` remains the 10 bp table. Treat numerical noise as ties and align conclusions with display precision.
+默认每边 10 bp，展示 0 / 5 / 10 / 20 bp 对照及收益排名是否变化。指定新费率时，先说明相对 10 bp 的判断是否改变，再给数字。R 的 `summary.csv`、窗口与 HTML 使用指定费用；`fee_tables.csv` 包含基准和全部费用情景。原 Python 的 `performance.csv` 仍是 10 bp。数值噪声按并列处理，结论与显示精度一致。
 
-State input kind, capital/currency, actual dates, warmup coverage, price source/retrieval date and per-side fees. Link local tables, manifest and frozen inputs for replay. Generate HTML when requested using the R report command. Publish or share only the HTML and derived CSVs; exclude `_inputs/`, raw prices, raw vendor responses and personal paths. Attribute portfolio behavior from allocations, trades and ETF statistics, distinguishing association from causal proof. Keep conclusions within the tested historical rules and sample.
+Stata 附录说明平均的对象是**同月 M−E 收益差**，不是 CAGR 差或因果收益；主设置固定 Newey–West 6 阶，3 / 12 阶作敏感性，至少 24 个连续完整配对月。短样本只描述，常数差不生造显著性。已查看过的开发、验证和留出历史仅作描述，不包装为新的留出验证。
+
+注明输入类型、资金及美元口径、实际日期、预热覆盖、行情来源及获取时间、每边费用。链接本地结果表、清单与冻结输入以便复跑。需要 HTML 时使用 R 报告入口；可选 Stata 附录必须对应同一份 R 结果指纹与设置。公开内容仅含 HTML、派生 CSV 和去除私人信息的来源清单；排除 `_inputs/`、原始价格、供应商响应、本机路径、Stata 原始日志、软件及许可信息。
+
+结合配置、交易与单 ETF 统计解释历史取舍，区分关联与因果。遇到“现在买什么、配多少”时说明本次历史比较无法作出该判断，可继续比较另一组 ETF 或区间，不生成当前买卖建议或仓位方案。

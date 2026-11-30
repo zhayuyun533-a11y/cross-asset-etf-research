@@ -15,3 +15,7 @@ local-data/
 r/report.html
 r/report_files/
 r/.quarto/
+*.log
+*.smcl
+*.stswp
+*.sttmp
