@@ -44,6 +44,8 @@ Windows PowerShell 中也可使用以上命令；若 `Rscript` 未加入系统�
 
 安装脚本从 CRAN 安装 `jsonlite`、`digest`、`ggplot2`、`knitr` 和 `rmarkdown`。首次安装需要网络访问 CRAN；已安装依赖后，合成示例可以离线运行。合成输入和研究输出会清楚标记为 `synthetic`。不要把合成数据结果当成历史发现。每次运行选择新的输出目录。
 
+Ubuntu / Debian 从源码安装报告依赖时，如果提示找不到 `uv.h`，先运行 `sudo apt-get update` 和 `sudo apt-get install -y libuv1-dev`，再重跑 `Rscript r/setup.R`。这是 `fs` 包所需的 Linux 系统库。
+
 需要 HTML 时，再按 [Quarto 官方安装说明](https://quarto.org/docs/get-started/)安装 Quarto。CSV 研究结果的生成不依赖 Quarto。直接运行 R 的完整示例、真实数据步骤和报告导出见 [R 使用说明](r-guide.md)。
 
 ## 3. 在 Codex 中先跑合成示例
