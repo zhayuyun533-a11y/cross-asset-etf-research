@@ -19,6 +19,7 @@ SKILL_FILES = (
     "references/runtime.md",
     "references/market-data.md",
     "references/r-workflow.md",
+    "references/stata-workflow.md",
 )
 ENGINE_MODULES = (
     "__init__.py",
@@ -96,6 +97,8 @@ def build_skill_bundle(destination, *, project_root=None):
             _copy_file(root, source_docs / filename, skill / "references" / filename)
         for filename in R_FILES:
             _copy_file(root, root / "r" / filename, skill / "assets" / "r" / filename)
+        for filename in ("run.py", "research.do", "example.do"):
+            _copy_file(root, root / "stata" / filename, skill / "assets" / "stata" / filename)
 
         archive = staging / f"{SKILL_NAME}.zip"
         with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED) as output:
