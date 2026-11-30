@@ -156,7 +156,7 @@ ggplot(a,aes(Period,Return,fill=Strategy))+geom_hline(yintercept=0,color="#bbc5c
 ```{r}
 #| label: monthly-heatmap
 #| fig-alt: "按策略、年份、月份排列的月收益热力图。"
-#| fig-height: 5.4
+#| fig-height: !expr max(5.4, 1.5 + 0.28 * length(unique(substr(tables$monthly_returns$Period, 1, 4))) * length(unique(tables$monthly_returns$Strategy)))
 #| fig-cap: "月收益热力图：颜色以 0 为中点，便于观察收益集中与连续亏损。完整数值可下载。"
 mo <- tables$monthly_returns
 mo$Year <- substr(mo$Period,1,4)
