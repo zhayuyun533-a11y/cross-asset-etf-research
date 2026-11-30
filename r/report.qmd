@@ -20,6 +20,7 @@ execute:
   message: false
 params:
   run_dir: null
+  stata_dir: null
 ---
 
 ```{r}
@@ -88,6 +89,114 @@ fee <- e$FeeBP
 historical <- !identical(manifest$input_kind,"synthetic")
 kind_label <- if(historical) "历史价格研究" else "合成数据演示"
 status_label <- function(x) ifelse(x=="recovered","已恢复",ifelse(x=="unrecovered","截至期末未恢复","无回撤"))
+stata_files <- c("stata_audit.csv","stata_recovery.csv","stata_monthly_pairs.csv",
+  "stata_inference.csv","stata_subperiods.csv","stata_runtime.csv")
+stata_input_files <- c("portfolio_daily.csv","monthly_returns.csv","summary.csv","recovery.csv")
+stata_dir <- params$stata_dir
+if(is.null(stata_dir)) {
+  candidate <- file.path(run_dir,"stata")
+  if(file.exists(file.path(candidate,"stata_manifest.json"))) stata_dir <- candidate
+}
+has_stata <- !is.null(stata_dir)
+if(has_stata) {
+  # A detached or stale appendix must stop rendering, even when its tables look plausible.
+  fail_stata <- function(reason) stop(paste0("Stata appendix validation failed: ",reason),call.=FALSE)
+  if(length(stata_dir)!=1L || !is.character(stata_dir) || !nzchar(stata_dir)) fail_stata("provide one output directory")
+  if(!dir.exists(stata_dir)) fail_stata("output directory does not exist")
+  stata_dir <- normalizePath(stata_dir,mustWork=TRUE)
+  if(!requireNamespace("digest",quietly=TRUE)) fail_stata("install the digest R package to check SHA-256 fingerprints")
+  metadata_file <- file.path(stata_dir,"stata_manifest.json")
+  if(!file.exists(metadata_file)) fail_stata("stata_manifest.json is missing")
+  stata_manifest <- jsonlite::fromJSON(metadata_file,simplifyVector=FALSE)
+  scalar <- function(x) !is.null(x) && length(x)==1L && !is.list(x) && !is.na(x)
+  same_number <- function(x,y) scalar(x) && scalar(y) && is.numeric(x) && is.numeric(y) &&
+    is.finite(x) && is.finite(y) && abs(x-y)<=1e-10*max(1,abs(y))
+  for(field in c("input_kind","currency"))
+    if(!scalar(stata_manifest[[field]]) || !identical(stata_manifest[[field]],manifest[[field]]))
+      fail_stata(paste(field,"does not match this research run"))
+  for(field in c("initial_capital","fee_bp"))
+    if(!same_number(stata_manifest[[field]],manifest[[field]])) fail_stata(paste(field,"does not match this research run"))
+  if(!identical(stata_manifest$verification$status,"passed") ||
+     !identical(stata_manifest$verification$recovery,"matched")) fail_stata("the native audit has not passed")
+  if(!same_number(stata_manifest$lag_settings$primary,6) ||
+     !setequal(unlist(stata_manifest$lag_settings$sensitivity),c(3,12)) ||
+     !same_number(stata_manifest$lag_settings$minimum_months,24)) fail_stata("the fixed inference settings do not match")
+  if(!same_number(stata_manifest$initial_capital,capital) || !same_number(stata_manifest$fee_bp,fee))
+    fail_stata("summary settings do not match the Stata input settings")
+  check_hashes <- function(files,directory,record,label) {
+    for(filename in files) {
+      path <- file.path(directory,filename)
+      expected <- record[[filename]]
+      if(!file.exists(path)) fail_stata(paste(label,"file is missing:",filename))
+      if(!scalar(expected) || !is.character(expected) || !grepl("^[a-fA-F0-9]{64}$",expected))
+        fail_stata(paste(label,"SHA-256 is missing or invalid:",filename))
+      actual <- digest::digest(file=path,algo="sha256")
+      if(!identical(tolower(expected),actual)) fail_stata(paste(label,"SHA-256 mismatch:",filename))
+    }
+  }
+  check_hashes(stata_input_files,run_dir,stata_manifest$input_hashes,"research input")
+  check_hashes(stata_files,stata_dir,stata_manifest$output_hashes,"Stata output")
+  schemas <- list(
+    stata_audit=c("Strategy","N","InitialCapital","TotalReturn","CAGR","Volatility","MaxDrawdown","FinalValue","TotalCost"),
+    stata_recovery=c("Strategy","Peak","Trough","Recovery","MaxDrawdown","RecoveryStatus","TroughToRecoveryDays","PeakToRecoveryDays","OngoingDays","PeakIsInitialCapital"),
+    stata_monthly_pairs=c("Period","EReturn","MReturn","Difference"),
+    stata_inference=c("Lag","Primary","N","MeanDifference","SE","Lower95","Upper95","PValue","Status"),
+    stata_subperiods=c("PeriodGroup","StartMonth","EndMonth","N","MeanDifference","SDDifference","EMean","MMean"),
+    stata_runtime=c("StataVersion","OS"))
+  stata_tables <- setNames(lapply(names(schemas),function(name) {
+    x <- read.csv(file.path(stata_dir,paste0(name,".csv")),stringsAsFactors=FALSE,check.names=FALSE,na.strings=c("","NA"))
+    if(!identical(names(x),schemas[[name]])) fail_stata(paste("unexpected columns in",paste0(name,".csv")))
+    x
+  }),names(schemas))
+  for(name in c("stata_audit","stata_recovery"))
+    if(nrow(stata_tables[[name]])!=2L || !setequal(stata_tables[[name]]$Strategy,c("E","M")))
+      fail_stata(paste(name,"must contain one E row and one M row"))
+  inference <- stata_tables$stata_inference
+  if(nrow(inference)!=3L || !setequal(inference$Lag,c(3,6,12)) ||
+     !all(inference$Status %in% c("ok","insufficient_history","constant_difference")))
+    fail_stata("inference must contain the fixed 3, 6 and 12 lag cases and known statuses")
+  primary <- tolower(as.character(inference$Primary)) %in% c("1","true")
+  if(sum(primary)!=1L || inference$Lag[primary]!=6L) fail_stata("the primary HAC lag must be 6")
+  if(any((inference$Status=="insufficient_history") != (inference$N<24)) ||
+     any(inference$N!=nrow(stata_tables$stata_monthly_pairs)))
+    fail_stata("monthly sample size is inconsistent or below the inference minimum")
+  audit <- stata_tables$stata_audit[match(summary$Strategy,stata_tables$stata_audit$Strategy),]
+  for(field in c("InitialCapital","TotalReturn","CAGR","Volatility","MaxDrawdown","FinalValue")) {
+    reference <- summary[[field]]
+    tolerance <- if(field %in% c("InitialCapital","FinalValue")) 1e-6 else 1e-10
+    if(any(!is.finite(audit[[field]])) || any(abs(audit[[field]]-reference)>tolerance+1e-10*abs(reference)))
+      fail_stata(paste("independent metric does not match R:",field))
+  }
+  recovery_reference <- tables$recovery
+  recovery_native <- stata_tables$stata_recovery[match(recovery_reference$Strategy,stata_tables$stata_recovery$Strategy),]
+  for(field in c("Peak","Trough","Recovery","RecoveryStatus","TroughToRecoveryDays","PeakToRecoveryDays","OngoingDays")) {
+    left <- as.character(recovery_native[[field]]); right <- as.character(recovery_reference[[field]])
+    if(!identical(is.na(left),is.na(right)) || any(left[!is.na(left)]!=right[!is.na(right)]))
+      fail_stata(paste("independent recovery result does not match R:",field))
+  }
+  if(nrow(stata_tables$stata_runtime)!=1L) fail_stata("runtime metadata must contain one row")
+  if(!grepl("^[0-9]+([.][0-9]+)*$",as.character(stata_tables$stata_runtime$StataVersion)) ||
+     !as.character(stata_tables$stata_runtime$OS) %in% c("MacOSX","Mac OS X","Windows","Unix","Linux"))
+    fail_stata("runtime metadata contains an unsupported version or OS")
+  if(!same_number(stata_manifest$paired_months,nrow(stata_tables$stata_monthly_pairs)))
+    fail_stata("the recorded monthly sample size does not match the output")
+  if(!scalar(stata_manifest$software_version) || !is.character(stata_manifest$software_version) ||
+     !grepl("^[0-9]+([.][0-9]+)*$",stata_manifest$software_version)) fail_stata("software version is invalid")
+  manifest_hash <- stata_manifest$input_hashes[["manifest.json"]]
+  if(!scalar(manifest_hash) || !is.character(manifest_hash) || !grepl("^[a-fA-F0-9]{64}$",manifest_hash))
+    fail_stata("the original research manifest fingerprint is missing or invalid")
+  # Only the fixed public metadata schema is offered for download; no paths or raw logs.
+  # Preserve the runner schema so the six downloaded CSVs and JSON can be reused.
+  stata_public_metadata <- list(
+    schema_version=1L,software_version=stata_manifest$software_version,engine="native-Stata",input_kind=stata_manifest$input_kind,
+    currency=stata_manifest$currency,initial_capital=stata_manifest$initial_capital,fee_bp=stata_manifest$fee_bp,
+    stata_version=as.character(stata_tables$stata_runtime$StataVersion),
+    lag_settings=list(primary=6L,sensitivity=c(3L,12L),minimum_months=24L),
+    paired_months=nrow(stata_tables$stata_monthly_pairs),
+    input_hashes=stata_manifest$input_hashes[c(stata_input_files,"manifest.json")],
+    output_hashes=stata_manifest$output_hashes[stata_files],
+    verification=list(status="passed",audit_tolerance=1e-8,recovery="matched"))
+}
 ```
 
 ```{r}
@@ -424,6 +533,80 @@ if(nrow(v)) {
 html_table(v)
 ```
 
+```{r}
+#| label: stata-research
+#| results: asis
+if(has_stata) {
+  cat('\n## Stata 复核与月度收益差 {#stata-research-results}\n\n')
+  cat('<p>这一附录使用同一份扣费后的组合日度资产与月收益，',
+      '由 Stata 独立复算核心指标和最深回撤，再研究同一个月中 M 与 E 的收益差。',
+      '它没有重新下载行情，也没有改变交易规则。</p>')
+  cat('<p class="finding">复核通过：本次输入的四张研究表及六张 Stata 结果表的 SHA-256 已匹配；',
+      '美元计价、初始资金、费率和数据类型与本报告一致。',
+      '核心收益风险指标及最深回撤日期、恢复状态已与原生 R 结果逐项核对。</p>')
+  if(!historical) cat('<p class="study-note">这里仍是合成数据演示。置信区间用于展示分析方法，不代表真实市场证据。</p>')
+  primary_result <- inference[inference$Lag==6,,drop=FALSE]
+  mean_gap <- primary_result$MeanDifference
+  if(primary_result$Status=="insufficient_history") {
+    cat('<p><strong>仅作描述：</strong>本次只有 ',primary_result$N,
+        ' 个配对月份，少于预设的 24 个月；不估计可供推断的置信区间或 p 值。</p>',sep="")
+  } else if(primary_result$Status=="constant_difference") {
+    cat('<p><strong>月度收益差没有样本内波动。</strong>平均 M − E 为 ',ppt(mean_gap,3),
+        '。表中的点区间只是零样本波动的计算结果，无法据此宣称显著或可靠，p 值留空。</p>',sep="")
+  } else {
+    direction <- if(mean_gap>0) "高" else if(mean_gap<0) "低" else "相同，差额为"
+    interval_note <- if(primary_result$Lower95<=0 && primary_result$Upper95>=0)
+      "该区间包含 0，不能从这次估计排除月均差为 0。" else
+      "该区间未包含 0；这仍是对这段历史的统计估计。"
+    cat('<p>主设定下，M 的月收益平均比 E ',direction,' ',ppt(abs(mean_gap),3),
+        '；95% 置信区间为 [',ppt(primary_result$Lower95,3),'，',ppt(primary_result$Upper95,3),
+        ']。',interval_note,'</p>',sep="")
+  }
+  cat('<p>每个月先计算 <strong>M 月收益 − E 月收益</strong>，然后估计这个配对差的算术平均。',
+      'Newey–West（HAC）标准误允许一定程度的月度自相关和波动变化：',
+      '<strong>6 个月滞后为预设主结果</strong>，3 和 12 个月只作敏感性对照；',
+      '95% 区间使用自由度 N − 1 的 t 临界值。这些设定没有按结果挑选。</p>')
+  v <- inference[order(match(inference$Lag,c(6,3,12))),,drop=FALSE]
+  pp_number <- function(x) ifelse(is.na(x),"—",formatC(100*x,format="f",digits=3))
+  interval <- ifelse(is.na(v$Lower95) | is.na(v$Upper95),"—",
+    paste0("[",pp_number(v$Lower95),", ",pp_number(v$Upper95),"]"))
+  view <- data.frame(v$Lag,ifelse(v$Lag==6,"主结果","敏感性"),v$N,
+    pp_number(v$MeanDifference),interval,
+    unname(c(ok="可估计",insufficient_history="月份不足",constant_difference="常数差")[v$Status]),
+    check.names=FALSE,stringsAsFactors=FALSE)
+  names(view) <- c("滞后(月)","用途","配对月数","月均差(百分点)","95%区间(百分点)","状态")
+  html_table(view,caption="月均差为 M − E；收益差和 95% 区间均以百分点表示。")
+  cat('<p class="small-note">标准误与 p 值保留在文末可下载的 HAC 结果 CSV 中。</p>')
+  cat('<p class="small-note">正的差额表示 M 的月收益算术平均更高。',
+      '<strong>月均收益差的区间不是年化收益（CAGR）差的区间，也不是因果效果或风险调整后 alpha。</strong>',
+      'HAC 修正不消除标的选择、事后分期、市场结构变化等限制；36/60 个月重叠窗口不做普通 t 检验。</p>')
+  cat('\n### 预设历史分段：只看描述性差异\n\n')
+  cat('<p>下面保留全样本以及 2008–2015、2016–2020、2021–2025 与实际月份的交集；',
+      '没有交集的分段省略。分段不附显著性结论，也不把不同分段当成独立实验。',
+      '<strong>2021–2025 是已经查看过的历史留出期，不能再称作全新的样本外验证。</strong>',
+      '其不利结果仍保留。</p>')
+  subperiod <- stata_tables$stata_subperiods
+  group_labels <- c(FullSample="全样本",`Development2008-2015`="2008–2015 · 开发期",
+    `Validation2016-2020`="2016–2020 · 验证期",`ExaminedHoldout2021-2025`="2021–2025 · 已查看的历史留出期")
+  subperiod$PeriodGroup <- unname(group_labels[subperiod$PeriodGroup])
+  for(field in c("MeanDifference","SDDifference","EMean","MMean")) subperiod[[field]] <- ppt(subperiod[[field]],3)
+  names(subperiod) <- c("分段","开始月份","结束月份","月数","月均差 M − E","差额样本标准差","E 月均收益","M 月均收益")
+  html_table(subperiod)
+  cat('<details><summary>展开 Stata 独立复算的收益、风险与恢复结果</summary>')
+  v <- stata_tables$stata_audit
+  for(field in c("TotalReturn","CAGR","Volatility","MaxDrawdown")) v[[field]] <- pct(v[[field]],2)
+  for(field in c("InitialCapital","FinalValue","TotalCost")) v[[field]] <- money(v[[field]])
+  names(v) <- c("策略","日度观测数","初始资金","累计收益","年化收益","年化波动","最大回撤","期末资产","费用合计")
+  html_table(v)
+  v <- stata_tables$stata_recovery[,c("Strategy","Peak","Trough","Recovery","RecoveryStatus","TroughToRecoveryDays","PeakToRecoveryDays")]
+  v$RecoveryStatus <- status_label(v$RecoveryStatus)
+  names(v) <- c("策略","前高日期","低点日期","恢复日期","恢复状态","低点至恢复天数","前高至恢复天数")
+  html_table(v)
+  cat('<p class="small-note">Stata ',esc(stata_tables$stata_runtime$StataVersion),' · ',
+      esc(stata_tables$stata_runtime$OS),'。恢复时长采用日历天数；截至期末未恢复时日期和时长留空。</p></details>',sep="")
+}
+```
+
 ## 数据、规则与下载
 
 ```{r}
@@ -480,6 +663,27 @@ for(name in tab_names) {
 cat('</div><p class="small-note">“下载 CSV”已嵌入此 HTML，离线可用。',
   if(has_online_files) '“在线文件”链接到与报告一起发布的相对数据目录。' else '',
   'CSV 中的收益、权重、换手使用小数，例如 0.10 表示 10%。</p>',sep="")
+if(has_stata) {
+  cat('<h3>Stata 复核与统计研究下载</h3><div class="download-grid">')
+  stata_labels <- c("独立复算指标","独立复算恢复情况","逐月配对收益差","HAC 置信区间与敏感性",
+    "历史分段描述","Stata 版本与系统")
+  for(i in seq_along(stata_files)) {
+    filename <- stata_files[i]
+    path <- file.path(stata_dir,filename)
+    payload <- gsub("[\r\n]","",jsonlite::base64_enc(readBin(path,"raw",n=file.info(path)$size)))
+    cat('<div class="download-item"><span>',stata_labels[i],'</span><a download="',filename,
+        '" href="data:text/csv;base64,',payload,'">下载 CSV</a>',sep="")
+    if(has_online_files) cat('<a class="published-link" href="',esc(paste0(base_url,"/",filename)),'">在线文件</a>',sep="")
+    cat('</div>')
+  }
+  sanitized_json <- jsonlite::toJSON(stata_public_metadata,auto_unbox=TRUE,pretty=TRUE,null="null",digits=16)
+  payload <- gsub("[\r\n]","",jsonlite::base64_enc(charToRaw(enc2utf8(sanitized_json))))
+  cat('<div class="download-item"><span>校验指纹与统计设定</span><a download="stata_manifest.json" href="data:application/json;base64,',
+      payload,'">下载 JSON</a>',sep="")
+  if(has_online_files) cat('<a class="published-link" href="',esc(paste0(base_url,"/stata_manifest.json")),'">在线文件</a>',sep="")
+  cat('</div></div><p class="small-note">Stata 收益差与区间使用小数；例如 0.001 表示每月 0.1 个百分点。',
+      '仅包含衍生研究表、固定统计设定与校验指纹，不包含许可信息、原始运行日志或私人文件路径。</p>')
+}
 ```
 
 <div class="report-footer">跨资产 ETF 策略研究 · E / M · 原生 R 与 Quarto · 历史比较不保证未来表现</div>

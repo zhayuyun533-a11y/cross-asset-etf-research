@@ -117,7 +117,7 @@ etf_write_research <- function(prepared, output, tickers, start, end, input_kind
   if (!file.copy(prices_path, file.path(stage, "_inputs/prices.csv"))) stop("Could not retain the frozen input.", call. = FALSE)
   if (!is.null(provenance_path)) file.copy(provenance_path, file.path(stage, "_inputs/provenance.json"))
   manifest <- list(
-    schema_version = 1, software_version = "0.3.0", engine = "native-R", input_kind = input_kind,
+    schema_version = 1, software_version = "0.4.0", engine = "native-R", input_kind = input_kind,
     currency = "USD", tickers = unname(as.list(tickers)), requested_start = start, requested_end = end,
     first_close = as.character(min(prepared$prices$Date)), last_close = as.character(max(prepared$prices$Date)),
     initial_capital = capital, fee_bp = fee_bp, fee_scenarios_bp = rates,
@@ -144,7 +144,7 @@ etf_write_research <- function(prepared, output, tickers, start, end, input_kind
   invisible(list(tables = tables, manifest = manifest))
 }
 
-etf_render_report <- function(run_directory, output) {
+etf_render_report <- function(run_directory, output, stata_directory = NULL) {
   quarto <- Sys.which("quarto")
   if (!nzchar(quarto)) stop("Install Quarto and make the quarto command available to render HTML.", call. = FALSE)
   run_directory <- normalizePath(run_directory, mustWork = TRUE)
@@ -156,10 +156,15 @@ etf_render_report <- function(run_directory, output) {
   dir.create(stage)
   on.exit(unlink(stage, recursive = TRUE), add = TRUE)
   for (name in c("report.qmd", "report.css")) file.copy(file.path(.etf_r_directory, name), stage)
+  if (!is.null(stata_directory)) stata_directory <- normalizePath(stata_directory, mustWork = TRUE)
   old <- getwd()
   on.exit(setwd(old), add = TRUE)
   setwd(stage)
-  status <- system2(quarto, c("render", "report.qmd", "--to", "html", "-P", shQuote(paste0("run_dir:", run_directory)), "--output", "report.html"))
+  parameters <- c("-P", shQuote(paste0("run_dir:", run_directory)))
+  if (!is.null(stata_directory)) {
+    parameters <- c(parameters, "-P", shQuote(paste0("stata_dir:", stata_directory)))
+  }
+  status <- system2(quarto, c("render", "report.qmd", "--to", "html", parameters, "--output", "report.html"))
   setwd(old)
   if (status != 0L || !file.exists(file.path(stage, "report.html"))) stop("Quarto report rendering failed.", call. = FALSE)
   if (!file.copy(file.path(stage, "report.html"), output)) stop("Could not copy the rendered report.", call. = FALSE)
@@ -172,7 +177,7 @@ etf_main <- function(arguments = commandArgs(TRUE)) {
         "  demo --output-dir PATH [--initial-capital 10000] [--fee-bp 10]\n",
         "  download --tickers SPY IEF GLD --start YYYY-MM --end YYYY-MM --output-dir PATH\n",
         "  compare --prices FILE --tickers SPY IEF GLD --start YYYY-MM --end YYYY-MM --input-kind historical --output-dir PATH [--provenance FILE] [--initial-capital 10000] [--fee-bp 10]\n",
-        "  report --run-dir PATH --output report.html\n", sep = "")
+        "  report --run-dir PATH --output report.html [--stata-dir PATH]\n", sep = "")
     return(invisible(NULL))
   }
   command <- arguments[1]
@@ -180,11 +185,11 @@ etf_main <- function(arguments = commandArgs(TRUE)) {
     demo = c("output-dir", "initial-capital", "fee-bp"),
     compare = c("prices", "provenance", "tickers", "start", "end", "input-kind", "output-dir", "initial-capital", "fee-bp"),
     download = c("tickers", "start", "end", "output-dir"),
-    report = c("run-dir", "output"),
+    report = c("run-dir", "output", "stata-dir"),
     stop(paste("Unknown command", command), call. = FALSE))
   options <- etf_parse_options(arguments[-1], allowed)
   if (command == "report") {
-    etf_render_report(etf_option(options, "run-dir"), etf_option(options, "output", "report.html"))
+    etf_render_report(etf_option(options, "run-dir"), etf_option(options, "output", "report.html"), options[["stata-dir"]])
     return(invisible(NULL))
   }
   etf_load_modules()
