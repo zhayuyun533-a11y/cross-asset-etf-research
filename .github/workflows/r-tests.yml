@@ -17,6 +17,8 @@ jobs:
         with:
           r-version: release
           use-public-rspm: true
+      - name: Install Linux dependency for report packages
+        run: sudo apt-get update && sudo apt-get install -y libuv1-dev
       - run: Rscript r/setup.R
       - run: Rscript tests/r/run_tests.R
       - run: Rscript r/run.R demo --output-dir runs/r-ci-demo
