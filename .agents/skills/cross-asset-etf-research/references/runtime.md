@@ -15,6 +15,10 @@ If `Rscript` is not on the executable search path, use its actual absolute path.
 
 Use [R workflow](r-workflow.md) for downloading, comparing, fee reruns, RStudio and report export. Always invoke `.R` files through `Rscript` or R's `source()`. If a required interpreter/package is unavailable, report the actual setup error; do not claim the example ran. Saved research tables remain readable.
 
+## 可选本机 Stata
+
+需要用户已有的有效 Stata 19 或更新版本许可；不分发软件、账号或许可。入口还需本项目的 Python 3.11 或更新版本环境（含 NumPy、pandas）。源码可用同一 Python 运行 `-m pip install -e "<repository-directory>"` 安装项目依赖；独立 Skill 按下方 Python 环境步骤准备并使用其实际解释器。源码使用仓库 `stata/run.py`；独立 Skill 使用实际安装位置的 `assets/stata/run.py`。用 `--stata` 指定实际可执行文件绝对路径，或省略以尝试本机发现。分析、输入检查和 HTML 附录见 [Stata 流程](stata-workflow.md)。未安装或未激活时说明实际情况，普通 R 功能照常使用。
+
 ## Python compatibility route
 
 Use Python 3.11 or newer. This release was tested with Python 3.14. Reuse an environment already installed for this copy of the Skill, typically `.venv/bin/python` on macOS or Linux and `.venv/Scripts/python.exe` on Windows. Check that `"<environment-python>" -m etf_backtest compare --help` includes `--fee-bp` and `--verify-us-calendar`. If it does not, set up a fresh environment from this release. Use the exact Python path for every run.
@@ -50,6 +54,6 @@ The source checkout maintains one engine under `src/etf_backtest`. Build a copy 
 python tools/build_skill_bundle.py "<new-bundle-parent>"
 ```
 
-The result contains `cross-asset-etf-research/` and `cross-asset-etf-research.zip`. It includes native R source, its US session calendar and report template under `assets/r/`, Python source under `assets/engine/`, and the reference materials. Historical price snapshots and development weight files remain separate user inputs. Unzip the complete folder when using the zip. Building the release bundle uses Python; installing and running its R route does not.
+The result contains `cross-asset-etf-research/` and `cross-asset-etf-research.zip`. It includes native R source, its US session calendar and report template under `assets/r/`, optional Stata project code under `assets/stata/`, Python source under `assets/engine/`, and the reference materials. No Stata application or license is included. Historical price snapshots and development weight files remain separate user inputs. Unzip the complete folder when using the zip. Building the release bundle uses Python; installing and running its ordinary R route does not.
 
 For a project-local installation, place the complete `cross-asset-etf-research` folder under that project's `.agents/skills/`. Invocation depends on the host's available interpreter and shell access. No other Skill or connector is required.
