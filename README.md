@@ -2,7 +2,7 @@
 
 用 **R / RStudio** 或 Codex 比较美国上市、美元计价 ETF 的两种月度策略：**每月恢复等权（E）**与**按过去 12 个月的涨幅决定是否持有（M）**。两组使用相同行情、交易时点和费用。研究同时查看完整期间、每月独立入场并持有 36 / 60 个月的结果，以及回撤、恢复、现金配置和单只 ETF 的表现。
 
-[在线研究报告](https://zhayuyun533-a11y.github.io/cross-asset-etf-research/) · [下载离线报告与数据](./cross-asset-etf-report.zip?raw=1) · [R / RStudio 使用说明](docs/r-guide.md) · [下载 Skill ZIP](./cross-asset-etf-research.zip?raw=1) · [Codex 安装说明](docs/installation.md)
+[在线研究报告](https://zhayuyun533-a11y.github.io/cross-asset-etf-research/) · [下载离线报告与数据](./cross-asset-etf-report.zip?raw=1) · [R / RStudio 使用说明](docs/r-guide.md) · [Stata 统计研究说明](docs/stata-guide.md) · [下载 Skill ZIP](./cross-asset-etf-research.zip?raw=1) · [Codex 安装说明](docs/installation.md)
 
 ## 先用 R 跑通，再换成真实行情
 
@@ -48,6 +48,16 @@ Rscript r/run.R compare --prices local-data/r-snapshot/prices.csv \
 | 动量 M | 4.31% | −18.46% | $21,386 | 410 天 | 441 天 |
 
 这段完整历史中，动量过滤降低了最大回撤，也降低了收益。在 **181 个三年窗口**中，M 的最大回撤较浅占 71.8%，收益较高占 20.4%；在 **157 个五年窗口**中，两项分别为 88.5% 和 19.7%。这些逐月入场窗口彼此重叠，比例只描述这份历史样本。两组最大回撤发生在不同日期，恢复时长应结合各自事件阅读。
+
+## 用 Stata 深入研究月度收益差（可选）
+
+先完成 R 合成示例，再按需要加入 **本机 Stata 19 或更新版本**。Stata 从已有组合净值复核收益、风险和恢复日期，并把同一个月的 M 收益减去 E 收益，估计平均月度差及 95% 置信区间。主结果固定使用 Newey–West 6 阶滞后，另列 3 / 12 阶敏感性结果；少于 24 个完整配对月份时只描述样本，不进行这项推断。
+
+这个模块读取派生组合结果，不重新下载行情，也不重新决定持仓。可直接使用仓库中 `docs/reports/data/` 的已公开六只 ETF 结果，离线练习 Stata，无需公开原始行情。它提供带注释的 `.do` 文件、复核表和可加入 R HTML 报告的统计附录，具体步骤见 [Stata 使用说明](docs/stata-guide.md)。
+
+六只 ETF 的 **216 个配对月份**中，M−E 的平均月度差为 **−0.1952 个百分点**；6 阶主结果的 95% 区间为 **[−0.5268，+0.1364] 个百分点**。样本平均偏向 E，但区间仍包含零，不能据此断言两种规则的长期月均收益存在稳定差异。Stata 从组合路径重算的主要指标和恢复事件与 R 输出一致。
+
+月均差与年化复合收益差是不同指标，区间也不能证明动量规则带来因果收益或预测未来。原来已查看过的开发、验证和留出历史只做分段描述；重叠的 36 / 60 个月窗口不用于普通独立样本检验。Stata 需要使用者自己的有效许可；学校许可取决于所属机构。仓库和 ZIP 仅附本项目代码，不附 Stata 软件、授权或账号。未安装 Stata 仍可完整使用 R / Python 原有流程。
 
 ## 六只 ETF 的归档研究发现（600 单位口径）
 
