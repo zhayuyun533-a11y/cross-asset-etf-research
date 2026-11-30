@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "software_version": "0.3.0",
+  "software_version": "0.4.0",
   "engine": "native-R",
   "input_kind": "historical",
   "currency": "USD",
@@ -52,12 +52,15 @@
     "digest": "0.6.39"
   },
   "verification": {
-    "R_Python_same_snapshot": true,
+    "matched": true,
+    "strategies": 2,
     "daily_rows_per_strategy": 4529,
     "execution_dates": 216,
+    "fee_bp": 10,
     "money_absolute_tolerance": 1e-07,
     "rate_absolute_tolerance": 1e-10,
-    "relative_tolerance": 1e-10
+    "relative_tolerance": 1e-10,
+    "R_Python_same_snapshot": true
   },
   "source": {
     "provider": "Yahoo Finance",
@@ -88,5 +91,14 @@
     "trade_statistics.csv",
     "trade_summary.csv"
   ],
-  "data_base_url": "data/"
+  "data_base_url": "data/",
+  "stata_table_files": [
+    "stata_audit.csv",
+    "stata_recovery.csv",
+    "stata_monthly_pairs.csv",
+    "stata_inference.csv",
+    "stata_subperiods.csv",
+    "stata_runtime.csv"
+  ],
+  "stata_manifest_file": "stata_manifest.json"
 }
