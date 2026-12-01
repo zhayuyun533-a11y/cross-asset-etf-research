@@ -7,6 +7,8 @@
 用同一份历史行情，比较等权配置与十二个月动量过滤。<br>
 从自然语言提问，到可复跑的回测、统计分析与 HTML 研究报告。
 
+继续追问：**现金何时增加？收益由哪些资产带来？不同经济环境里，取舍会怎样变化？**
+
 [![R checks](https://github.com/zhayuyun533-a11y/cross-asset-etf-research/actions/workflows/r-tests.yml/badge.svg?branch=main)](https://github.com/zhayuyun533-a11y/cross-asset-etf-research/actions/workflows/r-tests.yml?query=branch%3Amain)
 [![Python checks](https://github.com/zhayuyun533-a11y/cross-asset-etf-research/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/zhayuyun533-a11y/cross-asset-etf-research/actions/workflows/tests.yml?query=branch%3Amain)
 [![License: MIT](https://img.shields.io/badge/License-MIT-2563eb.svg)](LICENSE)
@@ -17,7 +19,11 @@
 
 </div>
 
+[研究发现](#research-findings) · [功能与读者](#research-map) · [快速开始](#quick-start) · [配置与贡献](#exposure-research) · [经济环境](#economic-context) · [结果与下载](#results-and-downloads) · [复现与边界](#reproducibility)
+
 ---
+
+<a id="research-findings"></a>
 
 ## 先看一个真实的研究发现
 
@@ -37,9 +43,26 @@
 
 行情来自 **2026-10-23 冻结的 Yahoo Finance 美元日频复权收盘价**，实际比较区间为 **2008-01-02 至 2025-12-31**。恢复时间使用日历天；两组最深回撤发生在不同日期，应结合各自事件阅读。数据依据：[主要指标](docs/reports/data/summary.csv) · [恢复日期](docs/reports/data/recovery.csv) · [来源与计算规则](docs/reports/data/manifest.json)。
 
+### 这六只 ETF 覆盖什么资产？
+
+| ETF · 发行人资料 | 本案例中的资产类别 | 在三代理模型中的角色 |
+| --- | --- | --- |
+| [SPY](https://www.ssga.com/us/en/intermediary/etfs/state-street-spdr-sp-500-etf-trust-spy) | 美国股票 | 股票代理 |
+| [EFA](https://www.ishares.com/us/products/239623/ishares-msci-eafe-etf) | 国际股票 | 属于持仓篮子，不单独设回归因子 |
+| [IEF](https://www.ishares.com/us/products/239456/ishares-710-year-treasury-bond-etf) | 美国国债 | 国债代理 |
+| [GLD](https://www.spdrgoldshares.com/usa/gld/) | 黄金 | 黄金代理 |
+| [DBC](https://www.invesco.com/us/en/financial-products/etfs/invesco-db-commodity-index-tracking-fund.html) | 商品 | 属于持仓篮子，不单独设回归因子 |
+| [VNQ](https://advisors.vanguard.com/investments/products/vnq/vanguard-real-estate-etf) | 房地产股票 / REIT | 属于持仓篮子，不单独设回归因子 |
+
+类别与来源保存在[资产映射表](docs/reports/data/asset_map.csv)。三只代理不覆盖篮子的全部风险；这组六只 ETF 是本案例已选定的研究对象，不能据此称为最优组合，也未消除标的选择偏差。
+
 > **这是一份历史研究。** 图表和数字描述指定标的、区间与规则下的结果，不能据此判断现在应买哪只 ETF，也不能当作未来收益或胜率。
 
+<a id="research-map"></a>
+
 ## 这个项目能帮你研究什么？
+
+研究可以逐步深入：**先比较结果，再解释配置与贡献，最后检查统计不确定性。** 默认路线使用 R；Stata 是可选的独立复核工具。
 
 | 研究问题 | 可以得到什么 |
 | --- | --- |
@@ -66,6 +89,8 @@
 | 学习 Stata 或复核已有结果 | 先完成 R 合成示例，再看[可选 Stata 指南](docs/stata-guide.md) |
 | 继续使用 Python | 参考[Python 环境说明](.agents/skills/cross-asset-etf-research/references/runtime.md#python-compatibility-route)与[策略方法](.agents/skills/cross-asset-etf-research/references/methodology.md) |
 
+<a id="quick-start"></a>
+
 ## 快速上手：先跑合成示例
 
 **先用虚构价格检查环境和理解结果，再处理真实 ETF 行情。** 首次安装依赖需要网络；依赖就绪后，合成示例无需下载市场行情。
@@ -88,6 +113,8 @@
 Rscript r/setup.R
 Rscript r/run.R demo --output-dir runs/r-demo
 ```
+
+运行后先打开 `runs/r-demo/summary.csv` 看收益与风险，再看 `recovery.csv` 中的见顶、触底和恢复日期；`manifest.json` 记录本次设置。演示结果会标为 `synthetic`，只用于确认环境和学习读表。
 
 喜欢 RStudio 的读者，打开项目后也可运行：
 
@@ -197,9 +224,49 @@ Stata 读取已有派生组合结果，不重新下载行情或决定持仓。�
 
 这是**算术月均差**的区间，不是年化复合收益差的区间，也不是因果效果或未来保证。敏感性设置固定为 3 / 12 阶，不按结果挑选；至少需要 24 个连续完整配对月份，短样本只做描述，数值上常数的差值另行标记。
 
+<a id="exposure-research"></a>
+
 ### 市场暴露与经济环境：进一步解释历史取舍
 
 新增附录把三个问题分开：**实际拿了什么、各项损益怎样加总、策略与市场环境怎样共同变化**。逐资产收益贡献根据收益发生前的实际持仓计算，交易费单独列负数；月度贡献加总到真实月收益，全区间贡献加总到累计收益。现金直接收益为零，但不能据此说现金的机会成本为零。[查看贡献表](docs/reports/data/attribution_summary.csv) · [查看月度配置](docs/reports/data/exposure_monthly.csv)。
+
+[![六只 ETF 的实际现金配置与三代理敏感度：上图为月度平均收益区间起点现金权重，下图为固定六阶 HAC 的系数及 95% 区间；系数不是仓位比例](docs/assets/exposure-overview.png)](https://zhayuyun533-a11y.github.io/cross-asset-etf-research/#market-exposure-environment)
+
+上图使用实际收益发生前的持仓，覆盖 216 个研究月份；按交易日数加权后，E / M 的平均现金权重为 **0.02% / 34.77%**。E 的微小现金均值来自首日建仓前的全现金起点。下图模型排除首个建仓月，使用 215 个月，不能把回归系数读成持仓百分比。图表由[公开派生表](docs/reports/data)生成，[绘图脚本](tools/render_readme_exposure.py)随仓库提供。
+
+<details>
+<summary><strong>重新生成这张图：只需要公开派生表</strong></summary>
+
+在仓库根目录，用自己的 Python 环境安装可选绘图依赖并运行：
+
+```bash
+python3 -m pip install -e ".[plot]"
+python3 tools/render_readme_exposure.py
+```
+
+输出为 `docs/assets/exposure-overview.png`，不读取原始 ETF 行情。脚本会校验这份公开案例的币种、费率、覆盖月份和模型口径；有可用中文字体时使用中文，否则使用英文。也可用 `--language en` 指定英文标签，或用 `--output <新的图片路径>` 另存图片。
+
+</details>
+
+#### 1 万美元本金的收益怎样形成？
+
+下面列出整段历史中各项**实际美元损益**，不是单只 ETF 的买入并持有收益，也不是年化收益的拆分。
+
+| 损益来源 | 等权 E | 动量 M |
+| --- | ---: | ---: |
+| SPY · 美国股票 | +$5,929.52 | +$4,279.82 |
+| EFA · 国际股票 | +$3,060.02 | +$721.73 |
+| IEF · 美国国债 | +$1,119.91 | +$1,170.54 |
+| GLD · 黄金 | +$5,338.02 | +$3,414.52 |
+| DBC · 商品 | +$1,177.40 | +$591.08 |
+| VNQ · 房地产股票 / REIT | +$3,676.49 | +$1,575.82 |
+| 直接交易费用 | −$101.22 | −$367.54 |
+| 现金直接收益 | $0.00 | $0.00 |
+| **扣费后净损益** | **+$20,200.14** | **+$11,385.99** |
+
+净损益加回初始的 10,000 美元，得到前面的期末资产。各行显示至美分，合计按原精度计算。SPY 与 GLD 在这段历史中是两组最大的正贡献来源；这不是未来贡献排序。直接交易费也不等于“零费率情景与扣费情景的期末资产差”，后者还包含费用改变后续持仓路径的影响。完整数值见[贡献汇总](docs/reports/data/attribution_summary.csv)与[逐月贡献](docs/reports/data/attribution_monthly.csv)。
+
+#### 股票上涨与下跌的月份，取舍不同
 
 这组六只 ETF 的市场模型和环境描述排除首个建仓月，使用 **215 个月**。在股票代理 SPY 的不同月份里：
 
@@ -209,6 +276,23 @@ Stata 读取已有派生组合结果，不重新下载行情或决定持仓。�
 | 下跌 | 70 | −2.46% | −1.26% |
 
 另有 1 个 SPY 收益为零的月份，完整列在[市场环境表](docs/reports/data/market_regimes.csv)。带截距、同时控制 IEF 与 GLD 代理的模型中，E / M 的股票代理系数分别为 **0.600 / 0.265**；[系数表](docs/reports/data/factor_coefficients.csv)附固定 Newey–West 6 阶主结果的 95% 区间及 3 / 12 阶敏感性。**这些系数是历史共同变动关系，不是股票持仓比例；原始收益模型的截距也不称为风险调整后的 alpha。**
+
+<a id="economic-context"></a>
+
+#### 不同经济环境：既看优势，也看反例
+
+| 历史环境 | 月份数 | E 平均月收益 | M 平均月收益 | 样本说明 |
+| --- | ---: | ---: | ---: | --- |
+| 通胀同比 ≥3% | 58 | +0.14% | +0.25% | 事后描述 |
+| 通胀同比 <3% | 156 | +0.73% | +0.42% | 事后描述 |
+| 通胀数据缺失 | 1 | — | — | 不纳入通胀组均值 |
+| 有效利率月均值下降 | 23 | −0.24% | +0.15% | 样本有限 |
+| 有效利率月均值上升 | 34 | −0.21% | −0.25% | 事后描述 |
+| 有效利率月均值稳定 | 158 | +0.86% | +0.55% | 事后描述 |
+| 非衰退 | 196 | +0.74% | +0.46% | 事后描述 |
+| 衰退 | 19 | −1.15% | −0.50% | 样本有限 |
+
+动量并非在每组环境里表现更好：例如利率月均值上升的 34 个月中，M 的平均月收益略低。表中是各组月份的算术平均收益，**不是年化收益，也不是把这些月份拼接得到的组合路径**。不同维度会覆盖同一批月份，不能跨维度相加；少于 24 个月的组明确标为样本有限。利率分组按月均有效利率相对上月变动超过 ±0.05 个百分点区分，不等同政策目标利率的加息或降息周期。数据见[完整环境表](docs/reports/data/economic_regimes.csv)。
 
 经济环境使用 FRED 的真实 CPI、有效联邦基金利率和衰退历史。上述 215 个月中，**214 个月可作通胀高低分组，2025 年 10 月单列缺失 1 个月**：[BLS 官方说明](https://www.bls.gov/cpi/additional-resources/2025-federal-government-shutdown-impact-cpi-faq.htm)该月 CPI 因政府停摆未发布，不插补；利率与衰退分组仍保留该月。[查看经济环境表](docs/reports/data/economic_regimes.csv)。宏观数据是下载时的修订后历史，按观测月份作事后解释，不是当时可用的交易信号；各组同时展示样本量，少于 24 个月标记样本有限。
 
@@ -220,6 +304,43 @@ Rscript r/run.R report --run-dir runs/r-demo --output runs/r-demo/report-with-ex
 ```
 
 真实宏观下载、已知 CPI 缺口的显式处理、代理补充和可选 Stata 回归核对，见[完整使用指南](docs/exposure-guide.md)。原组合收益和上方 216 个月配对均值分析保留原口径。
+
+<a id="results-and-downloads"></a>
+
+## 想下载、复核或分享，先找这些文件
+
+| 你需要什么 | 下载内容 | 打开方式 |
+| --- | --- | --- |
+| 在 Codex 中重复使用 | [Skill ZIP](./cross-asset-etf-research.zip?raw=1) · 45 个文件 | 完整解压后按[安装说明](docs/installation.md)放入项目 |
+| 不安装研究环境，离线阅读和分享 | [报告 ZIP](./cross-asset-etf-report.zip?raw=1) · 43 个文件 | 解压后打开 `index.html`；包含 38 张 CSV、3 份 JSON 清单和发布标记 |
+| 在线查看全部图表与说明 | [HTML 研究报告](https://zhayuyun533-a11y.github.io/cross-asset-etf-research/) | 可直接阅读；内嵌 36 张 CSV 下载，无需登录 |
+
+公开结果按问题组织，便于从一句结论追到具体数字：
+
+| 想核对的问题 | 先打开 | 继续查看 |
+| --- | --- | --- |
+| 谁赚得更多，谁从高点跌得更少？ | [主要指标](docs/reports/data/summary.csv) | [最深回撤与恢复](docs/reports/data/recovery.csv) |
+| 每天、每月的组合怎样变化？ | [每日组合资产](docs/reports/data/portfolio_daily.csv) | [月收益](docs/reports/data/monthly_returns.csv) |
+| 换个入场月，结果怎样？ | [窗口计数与比例](docs/reports/data/rolling_outcomes.csv) | [逐窗口配对比较](docs/reports/data/rolling_comparison.csv) |
+| 现金何时增加，收益由哪些资产带来？ | [实际月度配置](docs/reports/data/exposure_monthly.csv) | [逐月损益贡献](docs/reports/data/attribution_monthly.csv) |
+| 提高费用是否改变判断？ | [费用情景表](docs/reports/data/fee_tables.csv) | 同一快照下的收益、回撤与恢复 |
+| 市场代理与策略怎样共同变化？ | [系数与区间](docs/reports/data/factor_coefficients.csv) | [模型样本与拟合](docs/reports/data/factor_diagnostics.csv) |
+| 通胀、利率、衰退月份如何分组？ | [宏观月度表](docs/reports/data/macro_monthly.csv) | [环境描述表](docs/reports/data/economic_regimes.csv) |
+| 使用了什么数据和设置？ | [主研究清单](docs/reports/data/manifest.json) | [暴露与宏观清单](docs/reports/data/exposure_manifest.json) · [Stata 核对清单](docs/reports/data/stata_manifest.json) |
+
+CSV 中的收益小数 `0.05` 表示 **5%**；文件中的金额以美元计。`N` 是实际纳入的月份数，不能当作独立样本数量或未来概率。公开派生表便于复核和重新生成图表；重新计算逐资产贡献仍需要研究者保存在本地的同一份原始行情。
+
+<details>
+<summary><strong>第一次读报告：四个词怎样理解？</strong></summary>
+
+| 术语 | 通俗解释 | 阅读时要留意 |
+| --- | --- | --- |
+| 年化收益 CAGR | 这段历史按复利折算，每年相当于增长多少 | 不是每一年都能获得的固定回报 |
+| 最大回撤 | 从此前高点到后续低点，最多跌了多少 | 与波动率不同，且必须连同事件日期阅读 |
+| 恢复时间 | 触底后多久第一次回到原高点；另列从见顶到恢复的总时长 | 未恢复就保留“截至期末未恢复”，不推算日期 |
+| 95% 区间 | 模型估计的不确定性范围 | 不是未来收益有 95% 概率落入其中；不同模型与样本口径不能混用 |
+
+</details>
 
 ## 两种策略的共同规则
 
@@ -245,6 +366,8 @@ Rscript r/run.R report --run-dir runs/r-demo --output runs/r-demo/report-with-ex
 - **询问当前买什么：**说明这次回测只比较过去规则的表现，可以研究另一组标的或另一段历史，不生成当前买卖或仓位建议。
 
 </details>
+
+<a id="reproducibility"></a>
 
 ## 可复现性与公开边界
 
