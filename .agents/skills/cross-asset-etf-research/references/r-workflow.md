@@ -70,3 +70,7 @@ Rscript "<r-directory>/run.R" report --run-dir "runs/r-study" --output "runs/r-s
 The wrapper resolves paths and renders an independent HTML from existing results; it does not download or recompute prices. Alternatively, render the source template with `quarto render "<r-directory>/report.qmd" -P "run_dir:<absolute-run-directory>" --output report.html`. Use an absolute run directory for direct rendering, and a new HTML output path.
 
 For public sharing, keep only the HTML and derived portfolio/summary CSVs plus sanitized source/period/fees/status/hashes. Exclude `_inputs/`, full daily ETF price tables, raw provider responses and personal paths. Local `manifest.json` and original snapshot support private replay; public artifacts must not imply they include raw inputs. The original 600-unit Python archive and fresh USD 10,000 R research answer different questions and must be labeled separately.
+
+## Market exposure and economic environments
+
+For reconciled per-asset contributions, actual interval-begin allocations, three ETF proxy sensitivities, or retrospective FRED CPI/rate/recession groups, follow [exposure workflow](exposure-workflow.md). Run the optional `exposure` command against the original frozen R run; `report --exposure-dir` validates and includes its output. This does not alter trading or cash interest.

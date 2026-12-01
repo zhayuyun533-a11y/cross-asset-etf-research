@@ -15,9 +15,27 @@ If `Rscript` is not on the executable search path, use its actual absolute path.
 
 Use [R workflow](r-workflow.md) for downloading, comparing, fee reruns, RStudio and report export. Always invoke `.R` files through `Rscript` or R's `source()`. If a required interpreter/package is unavailable, report the actual setup error; do not claim the example ran. Saved research tables remain readable.
 
+## Native R exposure and economic context
+
+Use the same resolved `<r-directory>` for the optional `exposure` and `macro-download` commands. The complete bundle includes `exposure.R`, `exposure_run.R`, `market_models.R`, `macro_data.R`, `exposure-report.qmd` and `data/asset_classes.csv`; keep these resources with the entry point. They use the existing R packages and do not require Python or Stata.
+
+```bash
+Rscript "<r-directory>/run.R" exposure --run-dir "<original-R-run>" --output-dir "<new-exposure-directory>"
+Rscript "<r-directory>/run.R" report --run-dir "<original-R-run>" \
+  --exposure-dir "<new-exposure-directory>" --output "<new-report.html>"
+```
+
+The source run must retain its four portfolio tables, manifest and private frozen `_inputs/prices.csv`. The command replays the same prices, settings and rules and verifies the source results before writing the appendix. Public derived tables alone cannot reconstruct asset contributions. A normal report also detects `<original-R-run>/exposure/` automatically; use explicit `--exposure-dir` for another location. Always choose fresh output paths.
+
+For real historical studies, `macro-download --start YYYY-MM --end YYYY-MM --output-dir "<new-macro-snapshot>"` retrieves and freezes official FRED CPIAUCSL, FEDFUNDS and USREC without an API key. Pass the resulting directory with `exposure --macro-dir "<macro-snapshot>"`. Missing or inconsistent observations fail explicitly. The narrowly scoped `--allow-known-cpi-gap yes` is available only after the user chooses to preserve the documented October 2025 CPI gap; it does not permit other missing data. Reuse a snapshot that already records that decision without asking again. Do not attach real macro observations to synthetic ETF data.
+
+Use [exposure workflow](exposure-workflow.md) for attribution reconciliation, proxy data and classification inputs, fixed Newey–West settings, sample requirements, macro caveats and sharing boundaries. Actual weights and accounting contributions differ from proxy coefficients; macro groups are retrospective descriptions of revised history. Cash still earns zero. Only monthly derived exposure tables and safe manifests belong in a public report; raw prices, daily per-ETF positions or returns, private paths and raw responses remain local.
+
 ## 可选本机 Stata
 
 需要用户已有的有效 Stata 19 或更新版本许可；不分发软件、账号或许可。入口还需本项目的 Python 3.11 或更新版本环境（含 NumPy、pandas）。源码可用同一 Python 运行 `-m pip install -e "<repository-directory>"` 安装项目依赖；独立 Skill 按下方 Python 环境步骤准备并使用其实际解释器。源码使用仓库 `stata/run.py`；独立 Skill 使用实际安装位置的 `assets/stata/run.py`。用 `--stata` 指定实际可执行文件绝对路径，或省略以尝试本机发现。分析、输入检查和 HTML 附录见 [Stata 流程](stata-workflow.md)。未安装或未激活时说明实际情况，普通 R 功能照常使用。
+
+三代理回归另用源码 `stata/factor_run.py` 或安装包 `assets/stata/factor_run.py`：`"<environment-python>" "<stata-directory>/factor_run.py" --input-dir "<exposure-directory>" --output-dir "<new-factor-check-directory>"`。它在本机 Stata 中执行原生 `newey` 并核对相同的原始月收益模型、样本及固定滞后；原同月收益差入口不变。安全核对清单可分享，Stata 原始日志和许可信息留在本地。
 
 ## Python compatibility route
 
@@ -54,6 +72,6 @@ The source checkout maintains one engine under `src/etf_backtest`. Build a copy 
 python tools/build_skill_bundle.py "<new-bundle-parent>"
 ```
 
-The result contains `cross-asset-etf-research/` and `cross-asset-etf-research.zip`. It includes native R source, its US session calendar and report template under `assets/r/`, optional Stata project code under `assets/stata/`, Python source under `assets/engine/`, and the reference materials. No Stata application or license is included. Historical price snapshots and development weight files remain separate user inputs. Unzip the complete folder when using the zip. Building the release bundle uses Python; installing and running its ordinary R route does not.
+The result contains `cross-asset-etf-research/` and `cross-asset-etf-research.zip`. It includes native R source, its US session calendar, asset classification registry and both report templates under `assets/r/`, optional Stata paired-return and proxy-regression project code under `assets/stata/`, Python source under `assets/engine/`, and the reference materials. No Stata application or license is included. Historical price snapshots, macro snapshots and development weight files remain separate user inputs. Unzip the complete folder when using the zip. Building the release bundle uses Python; installing and running its ordinary R route does not.
 
 For a project-local installation, place the complete `cross-asset-etf-research` folder under that project's `.agents/skills/`. Invocation depends on the host's available interpreter and shell access. No other Skill or connector is required.
