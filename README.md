@@ -49,6 +49,7 @@
 | 把每边费率从 0.10% 调到 0.25% 呢？ | 复用同一行情快照，重新计算两种策略并对照原情景 |
 | 动量规则什么时候持有现金？ | 目标与实际配置、现金权重、换手和交易费用 |
 | 哪些 ETF、哪些年份影响了表现？ | 单只 ETF 年度收益、最大回撤、收益相关性与入选频率；这些是描述统计，不做因果归因 |
+| 股票、债券、黄金和现金怎样关联策略表现？ | 实际持仓与收益贡献、三只 ETF 市场代理的敏感度，以及通胀、利率和衰退环境下的历史比较 |
 | 月度收益差的估计有多不确定？ | 可选 Stata 同月配对分析、预设 Newey–West 标准误和 95% 区间 |
 | 如何让别人复核或分享？ | 可下载的 HTML、派生 CSV、输入与输出文件指纹、来源和设置清单 |
 
@@ -61,6 +62,7 @@
 | 先了解研究，不安装软件 | [在线报告](https://zhayuyun533-a11y.github.io/cross-asset-etf-research/)；或[下载离线版](./cross-asset-etf-report.zip?raw=1)，解压后打开 `index.html` |
 | 用自然语言运行研究 | [安装 Codex Skill](docs/installation.md)，先发出下面的合成示例请求 |
 | 学习和展示 R / RStudio 能力 | 打开 `cross-asset-etf-research.Rproj`，按[原生 R 指南](docs/r-guide.md)运行 |
+| 解释配置、收益来源与经济环境 | 完成一次 R 研究后，按[市场暴露与经济环境指南](docs/exposure-guide.md)添加附录 |
 | 学习 Stata 或复核已有结果 | 先完成 R 合成示例，再看[可选 Stata 指南](docs/stata-guide.md) |
 | 继续使用 Python | 参考[Python 环境说明](.agents/skills/cross-asset-etf-research/references/runtime.md#python-compatibility-route)与[策略方法](.agents/skills/cross-asset-etf-research/references/methodology.md) |
 
@@ -120,6 +122,10 @@ RStudio 示例在 Quarto 可用时会自动生成 `report.html`，可以直接�
 
 > 用本机 Stata 复核刚才的 R 组合结果，解释每月 M 减 E 的平均差及 95% 区间，并把统计附录加入 HTML。沿用预设的 6 阶主结果和 3 / 12 阶敏感性设置。
 
+### 看清市场暴露和经济环境
+
+> 复用刚才的 R 研究和冻结行情，先说明股票、债券、黄金和现金的实际配置及收益贡献，再比较 SPY、IEF、GLD 代理的历史敏感度。加入有来源快照的美国通胀、利率和衰退分组，列出各组月份数量和缺口，把结果整理进 HTML。把事后统计关系与实际持仓分开解释。
+
 <details>
 <summary><strong>展开：从终端下载并比较六只 ETF 的真实行情</strong></summary>
 
@@ -144,9 +150,9 @@ Rscript r/run.R report --run-dir runs/r-study --output runs/r-study/report.html
 
 | 工具 | 在项目中的作用 | 使用条件 |
 | --- | --- | --- |
-| **R / RStudio** | 原生下载与校验、持仓与回测、独立入场研究、图表及 Quarto HTML | 新研究的默认路线；HTML 另需 Quarto |
+| **R / RStudio** | 原生下载与校验、持仓与回测、收益贡献、市场代理与经济环境、独立入场研究及 Quarto HTML | 新研究的默认路线；HTML 另需 Quarto |
 | **Python** | 保留原有回测路线；同快照交叉核对；Skill 环境与打包工具 | Python 路线或相关辅助步骤使用 |
-| **Stata** | 从 R 组合结果独立复算主要指标与恢复事件，研究同月 M−E 收益差 | 可选；需有效的 Stata 19+ 许可及项目 Python 依赖 |
+| **Stata** | 独立复算指标与恢复事件、研究同月 M−E 收益差；另可核对三代理回归 | 可选；需有效的 Stata 19+ 许可及项目 Python 依赖 |
 | **Codex Skill** | 把自然语言问题转为上述可复跑流程，并按通俗程度解释结果 | 需在 Codex 中安装完整 Skill |
 
 ```mermaid
@@ -163,7 +169,7 @@ Stata 读取已有派生组合结果，不重新下载行情或决定持仓。�
 
 ## 报告里还能看到什么？
 
-[完整 HTML 报告](https://zhayuyun533-a11y.github.io/cross-asset-etf-research/)包含组合路径、月度与年度收益、独立入场窗口、回撤恢复、现金配置、费用敏感性和单只 ETF 描述统计。离线 ZIP 包含 **27 张派生 CSV**及来源和核对清单；HTML 内嵌 **25 张 CSV**与 Stata 清单下载。
+[完整 HTML 报告](https://zhayuyun533-a11y.github.io/cross-asset-etf-research/)包含组合路径、月度与年度收益、独立入场窗口、回撤恢复、现金配置、费用敏感性、收益贡献及市场与经济环境。离线 ZIP 包含 **38 张派生 CSV**及来源和核对清单；HTML 内嵌 **36 张 CSV**与 Stata 清单下载。
 
 ### 不同月份开始，取舍会变化
 
@@ -190,6 +196,30 @@ Stata 读取已有派生组合结果，不重新下载行情或决定持仓。�
 六只 ETF 的 **216 个配对月份**中，M−E 的平均月度差为 **−0.1952 个百分点**；预设 Newey–West 6 阶主结果的 **95% 区间为 [−0.5268，+0.1364] 个百分点**。样本平均偏向 E，但区间仍包含零。Stata 对主要收益、风险指标和恢复事件的独立复算与 R 一致。[查看统计结果](docs/reports/data/stata_inference.csv)。
 
 这是**算术月均差**的区间，不是年化复合收益差的区间，也不是因果效果或未来保证。敏感性设置固定为 3 / 12 阶，不按结果挑选；至少需要 24 个连续完整配对月份，短样本只做描述，数值上常数的差值另行标记。
+
+### 市场暴露与经济环境：进一步解释历史取舍
+
+新增附录把三个问题分开：**实际拿了什么、各项损益怎样加总、策略与市场环境怎样共同变化**。逐资产收益贡献根据收益发生前的实际持仓计算，交易费单独列负数；月度贡献加总到真实月收益，全区间贡献加总到累计收益。现金直接收益为零，但不能据此说现金的机会成本为零。[查看贡献表](docs/reports/data/attribution_summary.csv) · [查看月度配置](docs/reports/data/exposure_monthly.csv)。
+
+这组六只 ETF 的市场模型和环境描述排除首个建仓月，使用 **215 个月**。在股票代理 SPY 的不同月份里：
+
+| SPY 当月表现 | 月份数 | E 平均月收益 | M 平均月收益 |
+| --- | ---: | ---: | ---: |
+| 上涨 | 144 | 2.06% | 1.19% |
+| 下跌 | 70 | −2.46% | −1.26% |
+
+另有 1 个 SPY 收益为零的月份，完整列在[市场环境表](docs/reports/data/market_regimes.csv)。带截距、同时控制 IEF 与 GLD 代理的模型中，E / M 的股票代理系数分别为 **0.600 / 0.265**；[系数表](docs/reports/data/factor_coefficients.csv)附固定 Newey–West 6 阶主结果的 95% 区间及 3 / 12 阶敏感性。**这些系数是历史共同变动关系，不是股票持仓比例；原始收益模型的截距也不称为风险调整后的 alpha。**
+
+经济环境使用 FRED 的真实 CPI、有效联邦基金利率和衰退历史。上述 215 个月中，**214 个月可作通胀高低分组，2025 年 10 月单列缺失 1 个月**：[BLS 官方说明](https://www.bls.gov/cpi/additional-resources/2025-federal-government-shutdown-impact-cpi-faq.htm)该月 CPI 因政府停摆未发布，不插补；利率与衰退分组仍保留该月。[查看经济环境表](docs/reports/data/economic_regimes.csv)。宏观数据是下载时的修订后历史，按观测月份作事后解释，不是当时可用的交易信号；各组同时展示样本量，少于 24 个月标记样本有限。
+
+先完成合成示例，再添加配置与贡献附录：
+
+```bash
+Rscript r/run.R exposure --run-dir runs/r-demo --output-dir runs/r-demo/exposure
+Rscript r/run.R report --run-dir runs/r-demo --output runs/r-demo/report-with-exposure.html
+```
+
+真实宏观下载、已知 CPI 缺口的显式处理、代理补充和可选 Stata 回归核对，见[完整使用指南](docs/exposure-guide.md)。原组合收益和上方 216 个月配对均值分析保留原口径。
 
 ## 两种策略的共同规则
 
@@ -218,11 +248,11 @@ Stata 读取已有派生组合结果，不重新下载行情或决定持仓。�
 
 ## 可复现性与公开边界
 
-原生 R 和 Python 已用六只 ETF 的同一快照核对 **4,529 个交易日**的净值、费用和收益，以及 **216 次调仓目标**；Stata 从派生路径独立复算指标和恢复事件。v0.4.0 发布时的本地 **180 项自动检查**、两组 R 原生测试及 GitHub 的 R / Python 流程均通过。上方徽章显示当前主分支的检查状态。
+原生 R 和 Python 已用六只 ETF 的同一快照核对 **4,529 个交易日**的净值、费用和收益，以及 **216 次调仓目标**；Stata 从派生路径独立复算指标和恢复事件。**v0.5.0 本地验证通过 196 项 Python 自动测试**（含 11 项新增 Stata 三代理模型测试），**5 个原生 R 测试文件全部通过**；六只 ETF、215 个月的三代理模型也经本机 Stata 独立复核通过。上方徽章显示当前主分支的检查状态。
 
 | 公开提供 | 由研究者保存在本地 |
 | --- | --- |
-| 项目代码、合成数据生成器、研究摘要与图表 | 原始 ETF 下载行情、完整日度价格表与供应商原始响应 |
+| 项目代码、合成数据生成器、研究摘要与图表 | 原始 ETF 行情、日度逐资产持仓与收益明细、供应商原始响应 |
 | 派生组合结果、HTML 与 CSV、来源和文件指纹 | 私人学习记录、本机路径与原始执行日志 |
 | 本项目的 Stata `.do` 文件及学习案例 | Stata 软件、学校或个人许可、账号与激活信息 |
 
@@ -268,10 +298,10 @@ MIT 许可适用于本项目代码。Stata 需要使用者自己的有效许可�
 | 目录或文件 | 内容 |
 | --- | --- |
 | [`r/`](r) · [`cross-asset-etf-research.Rproj`](cross-asset-etf-research.Rproj) | 原生 R 引擎、RStudio 示例和 HTML 模板 |
-| [`stata/`](stata) | 可选 Stata 指标复核、月度配对分析与注释案例 |
+| [`stata/`](stata) | 可选 Stata 指标复核、月度配对分析、三代理回归核对与注释案例 |
 | [`src/etf_backtest/`](src/etf_backtest) · [`examples/`](examples) | Python 回测与合成示例 |
 | [`.agents/skills/cross-asset-etf-research/`](.agents/skills/cross-asset-etf-research) | Codex Skill 与执行规则 |
 | [`docs/reports/`](docs/reports) | 已发布的历史 HTML 与公开派生结果 |
 | [`tests/`](tests) · [`tools/`](tools) | 验证、跨语言核对、打包与公开导出 |
 
-**[打开研究报告](https://zhayuyun533-a11y.github.io/cross-asset-etf-research/)** · [安装 Skill](docs/installation.md) · [R 指南](docs/r-guide.md) · [Stata 指南](docs/stata-guide.md) · [MIT 许可](LICENSE)
+**[打开研究报告](https://zhayuyun533-a11y.github.io/cross-asset-etf-research/)** · [安装 Skill](docs/installation.md) · [R 指南](docs/r-guide.md) · [市场暴露与经济环境](docs/exposure-guide.md) · [Stata 指南](docs/stata-guide.md) · [MIT 许可](LICENSE)
