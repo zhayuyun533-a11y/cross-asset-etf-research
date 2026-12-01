@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "etf-backtest"
-version = "0.4.0"
+version = "0.5.0"
 description = "Compare ETF strategies from local prices and replay the original six-ETF study"
 requires-python = ">=3.11"
 dependencies = ["pandas==3.0.3", "numpy==2.4.6", "exchange-calendars==4.13.2"]

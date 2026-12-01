@@ -1,0 +1,164 @@
+{
+  "schema_version": 1,
+  "software_version": "0.5.0",
+  "engine": "native-R-exposure",
+  "input_kind": "historical",
+  "currency": "USD",
+  "initial_capital": 10000,
+  "fee_bp": 10,
+  "tickers": [
+    "DBC",
+    "EFA",
+    "GLD",
+    "IEF",
+    "SPY",
+    "VNQ"
+  ],
+  "first_month": "2008-01",
+  "last_month": "2025-12",
+  "price_sha256": "3a884d32bb1d57c552914108ff18e733e3bea0d53ccf216e5c0c5c2e6e7b388d",
+  "proxy_status": "available",
+  "proxy_tickers": [
+    "SPY",
+    "IEF",
+    "GLD"
+  ],
+  "excluded_initial_month": "2008-01",
+  "min_model_months": 36,
+  "lag_settings": {
+    "primary": 6,
+    "sensitivity": [
+      3,
+      12
+    ]
+  },
+  "input_hashes": {
+    "portfolio_daily.csv": "a3f876bd0e4a629a9ec6031a5a8174e01438d5882af6c30c8e51f5757b4ec635",
+    "monthly_returns.csv": "0bbac7fc4cc296d4bddf0b393c10ced5beeee1cc18e8be3e2a59f1a4186ab740",
+    "summary.csv": "e85bcf647a5aec5801b56c215f0c8b7d5b1339751d38995f53223fdb3fbf1e57",
+    "recovery.csv": "8f1d23b14c8fa9333a1b477cac469672cb196eb70100b64f731ce6d8385ce304",
+    "manifest.json": "40b752170f5fb9b1f6747b5f0a86340b703ab3e27090810b1ad3a7d676198201"
+  },
+  "output_hashes": {
+    "asset_map.csv": "b7ec983add5d2422d75fd49b53473627c79a0a3b15e125968f2f6b2a57e850d2",
+    "exposure_monthly.csv": "7968466d3479d10e759364aefeb7437f678de9079beb6ab88b29cb0e180b866e",
+    "attribution_monthly.csv": "37eb5a469d599233b19440c27bb612c134f5541009866d829770d4ab6a4a627d",
+    "attribution_summary.csv": "2b51e9b80a9640f3799ac298aa72ea9d9764985c6e4a43346a32133f870a321d",
+    "market_factors.csv": "9628919d2a6a727fe16b6c8784eb37d1d8679620fabb8a9b281e65cfb7fa0f34",
+    "market_panel.csv": "e6e3d6e06f230aa19b4c76bd0e28a0d7b28dfba06a7a37a46f2cf254c39d792d",
+    "market_regimes.csv": "3acc3c54498b81161f8c16959df99b3c3622caee072d6c6872e80103c5d5387b",
+    "factor_coefficients.csv": "ab625cf01595135a232c6b9f19ee28f30d7e0f28e0a1c12e78fe21c2a49c5100",
+    "factor_diagnostics.csv": "1d6f040f92373610601b9db187f05eb914508b3c3b88cb7e0e1e794832593b44",
+    "macro_monthly.csv": "466e310377659aea3e384c4cf94b9f3899ca09ea070ca6d71bd548b5e01681e2",
+    "economic_regimes.csv": "92f7186ab23a3628bfa9062d90f7b724920ac0ac48884d6d198069504547e5d2"
+  },
+  "table_files": [
+    "asset_map.csv",
+    "exposure_monthly.csv",
+    "attribution_monthly.csv",
+    "attribution_summary.csv",
+    "market_factors.csv",
+    "market_panel.csv",
+    "market_regimes.csv",
+    "factor_coefficients.csv",
+    "factor_diagnostics.csv",
+    "macro_monthly.csv",
+    "economic_regimes.csv"
+  ],
+  "reconciliation": {
+    "status": "passed",
+    "daily_money_tolerance": 1e-07,
+    "monthly_rate_tolerance": 1e-10
+  },
+  "macro": {
+    "status": "available",
+    "provider": "FRED, Federal Reserve Bank of St. Louis",
+    "requested_start": "2008-01",
+    "requested_end": "2025-12",
+    "warmup_start": "2007-01",
+    "retrieved_at": "2026-12-01T00:22:49Z",
+    "frequency": "Monthly",
+    "series": {
+      "CPIAUCSL": {
+        "id": "CPIAUCSL",
+        "title": "Consumer Price Index for All Urban Consumers: All Items in U.S. City Average",
+        "source": "U.S. Bureau of Labor Statistics",
+        "units": "Index 1982-1984=100",
+        "seasonal_adjustment": "Seasonally Adjusted",
+        "frequency": "Monthly",
+        "source_url": "https://fred.stlouisfed.org/series/CPIAUCSL",
+        "usage": "Public Domain: Citation Requested",
+        "citation": "U.S. Bureau of Labor Statistics, Consumer Price Index for All Urban Consumers: All Items in U.S. City Average [CPIAUCSL], retrieved from FRED, Federal Reserve Bank of St. Louis."
+      },
+      "FEDFUNDS": {
+        "id": "FEDFUNDS",
+        "title": "Federal Funds Effective Rate",
+        "source": "Board of Governors of the Federal Reserve System (US)",
+        "units": "Percent",
+        "seasonal_adjustment": "Not Seasonally Adjusted",
+        "frequency": "Monthly",
+        "source_url": "https://fred.stlouisfed.org/series/FEDFUNDS",
+        "usage": "Public Domain: Citation Requested",
+        "citation": "Board of Governors of the Federal Reserve System (US), Federal Funds Effective Rate [FEDFUNDS], retrieved from FRED, Federal Reserve Bank of St. Louis."
+      },
+      "USREC": {
+        "id": "USREC",
+        "title": "NBER based Recession Indicators for the United States from the Period following the Peak through the Trough",
+        "source": "Federal Reserve Bank of St. Louis; interpretation of NBER business-cycle dates",
+        "units": "+1 or 0",
+        "seasonal_adjustment": "Not Seasonally Adjusted",
+        "frequency": "Monthly",
+        "source_url": "https://fred.stlouisfed.org/series/USREC",
+        "usage": "Copyrighted: Citation Required",
+        "citation": "Federal Reserve Bank of St. Louis, NBER based Recession Indicators for the United States from the Period following the Peak through the Trough [USREC], retrieved from FRED, Federal Reserve Bank of St. Louis."
+      }
+    },
+    "actual_download_urls": {
+      "CPIAUCSL": "https://fred.stlouisfed.org/data/CPIAUCSL.txt",
+      "FEDFUNDS": "https://fred.stlouisfed.org/data/FEDFUNDS.txt",
+      "USREC": "https://fred.stlouisfed.org/data/USREC.txt"
+    },
+    "normalized_hashes": {
+      "CPIAUCSL.csv": "3c76f734eec73eee5ebcb36a9886ad0571a6b931c8ad3dffaa24c5d2f5c5cb92",
+      "FEDFUNDS.csv": "fac366d33a37ae963549817504cb4d3a6cfd50baadeb0602824521dcee239c9f",
+      "USREC.csv": "1a23a20062a60c844ba0bba6046462ad663f84e27023317492aadd6e388fc1b9"
+    },
+    "raw_hashes": {
+      "raw/CPIAUCSL.source": "64587a42c78a5e2005f6256ef598374e403dcb13c34f8ee7ac42d149a8b4f0e7",
+      "raw/FEDFUNDS.source": "4f5a2003a0afbb0edf0679c84e4183a08062b64697e5d087719e958f7eecea35",
+      "raw/USREC.source": "2397e6b1cb311ccaaa246524776199fa7c380f07dc3665b9fbd1bba4a5f3f565"
+    },
+    "retrospective_only": true,
+    "revised_history": true,
+    "point_in_time": false,
+    "release_lag_modelled": false,
+    "thresholds": {
+      "inflation_yoy_percent": 3,
+      "rate_change_pp": 0.05,
+      "numerical_tolerance": 1e-12
+    },
+    "recession_convention": "USREC trough method: period following peak through trough; retrospective NBER interpretation",
+    "cash_interest_remains_zero": true,
+    "analysis_start": "2008-01",
+    "analysis_end": "2025-12",
+    "observations": 216,
+    "allow_known_cpi_gap": true,
+    "missing_policy": "explicit_known_cpi_gap",
+    "missing_observations": [
+      {
+        "series": "CPIAUCSL",
+        "Period": "2025-10",
+        "reason": "No published all-items CPI for October 2025 following the federal funding lapse; no value imputed.",
+        "source_url": "https://www.bls.gov/cpi/additional-resources/2025-federal-government-shutdown-impact-cpi-faq.htm"
+      }
+    ],
+    "coverage": {
+      "inflation_missing_months": [
+        "2025-10"
+      ],
+      "inflation_available_months": 215,
+      "rate_available_months": 216,
+      "recession_available_months": 216
+    }
+  }
+}

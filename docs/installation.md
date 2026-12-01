@@ -1,6 +1,6 @@
 # 在 Codex 中安装
 
-这个 Skill 自带原生 R 路线和原 Python 路线，并提供可选 Stata 统计模块。新用户建议先用 **R 合成示例**跑通，再使用真实行情。R 回测与普通 HTML 报告无需 Python；HTML 另需 Quarto。可选 Stata 模块需本机有效的 Stata 19 或更新版本及 Python 3.11 或更新版本。只想在 RStudio 中使用仓库代码，可以直接看 [R / RStudio 使用说明](r-guide.md)。
+这个 Skill 自带原生 R 路线和原 Python 路线，并提供市场暴露与经济环境研究、可选 Stata 统计模块。新用户建议先用 **R 合成示例**跑通，再使用真实行情。R 回测、配置与收益贡献、代理模型和普通 HTML 报告无需 Python；HTML 另需 Quarto。可选 Stata 模块需本机有效的 Stata 19 或更新版本及 Python 3.11 或更新版本。只想在 RStudio 中使用仓库代码，可以直接看 [R / RStudio 使用说明](r-guide.md)。
 
 ## 1. 放好 Skill 文件夹
 
@@ -78,6 +78,32 @@ Stata 模块使用本项目的 Python 3.11 或更新版本环境（含 NumPy、p
 > 在本机 Stata 可用时，用 $cross-asset-etf-research 对刚才的 R 合成结果做统计复核，解释每月 M 减 E 的平均差和 95% 区间，并把附录加入 HTML。如果月份不足，只描述结果并说明原因。
 
 找不到 Stata 时应提供实际可执行文件的完整路径，不要提供许可证或账号。许可未激活时，先在 Stata 自己的界面完成激活；此时 R 结果仍可正常阅读。完整命令、公开六只 ETF 离线练习和输出文件说明见 [Stata 使用说明](stata-guide.md)。
+
+## 6. 继续研究市场暴露与经济环境
+
+已有 R 运行结果后，可用同一份冻结行情添加实际配置、逐资产收益贡献和市场代理模型。它沿用前面安装的 R 依赖，不增加 Python 要求。源码命令为：
+
+```bash
+Rscript r/run.R exposure --run-dir runs/r-demo --output-dir runs/r-demo/exposure
+Rscript r/run.R report --run-dir runs/r-demo --output runs/r-demo/report-with-exposure.html
+```
+
+独立 Skill 用户把 `r/run.R` 换成 `.agents/skills/cross-asset-etf-research/assets/r/run.R`。完整安装包包含新增的 R 分析文件、资产分类表和报告附录模板；保留整个 `assets/r/`，不要只复制入口文件。分析还需要原运行本地的 `_inputs/prices.csv`；公开派生表本身不能替代原行情。
+
+真实历史研究可以进一步下载并冻结 FRED 的 CPI、有效利率和衰退数据。六只 ETF 的 2008–2025 年案例保留完整回测，并显式允许官方 2025 年 10 月 CPI 缺口：
+
+```bash
+Rscript r/run.R macro-download --start 2008-01 --end 2025-12 \
+  --output-dir local-data/macro-snapshot --allow-known-cpi-gap yes
+Rscript r/run.R exposure --run-dir runs/r-study --output-dir runs/r-study/exposure \
+  --macro-dir local-data/macro-snapshot
+Rscript r/run.R report --run-dir runs/r-study \
+  --output runs/r-study/report-with-economic-context.html
+```
+
+这段命令用于已经完成的真实 `runs/r-study`，不把真实宏观数据附到合成示例上。默认未传 `--allow-known-cpi-gap yes` 时严格报缺失；选项只接受已记录的特定官方缺口，不插值或放行其他缺月。先阅读[经济环境与缺口说明](exposure-guide.md#加入真实通胀利率与衰退数据)，再选择这一处理。数据为下载时可见的修订后历史，仅用于事后解释。
+
+可选 Stata 三代理回归核对另用 `stata/factor_run.py`，安装包对应 `assets/stata/factor_run.py`；它与第 5 步的同月收益差分析是不同入口。完整来源、代理补充、月度输出和核对命令见[市场暴露与经济环境指南](exposure-guide.md)。输出目录和 HTML 文件均使用新名称。
 
 ## 原 Python 路线（兼容保留）
 

@@ -1,0 +1,497 @@
+```{r}
+#| label: exposure-setup
+#| include: false
+exposure_dir <- params$exposure_dir
+if(is.null(exposure_dir)) {
+  candidate <- file.path(run_dir,"exposure")
+  if(file.exists(file.path(candidate,"exposure_manifest.json"))) exposure_dir <- candidate
+}
+has_exposure <- !is.null(exposure_dir)
+exposure_allowed <- c("asset_map.csv","exposure_monthly.csv","attribution_monthly.csv",
+  "attribution_summary.csv","market_factors.csv","market_panel.csv","market_regimes.csv",
+  "factor_coefficients.csv","factor_diagnostics.csv","macro_monthly.csv","economic_regimes.csv")
+if(has_exposure) {
+  fail_exposure <- function(reason) stop(paste0("Exposure appendix validation failed: ",reason),call.=FALSE)
+  scalar_exposure <- function(x) !is.null(x) && length(x)==1L && !is.list(x) && !is.na(x)
+  number_exposure <- function(x,y) scalar_exposure(x) && is.numeric(x) && is.finite(x) &&
+    abs(x-y)<=1e-10*max(1,abs(y))
+  if(length(exposure_dir)!=1L || !is.character(exposure_dir) || !nzchar(exposure_dir) || !dir.exists(exposure_dir))
+    fail_exposure("provide one existing result directory")
+  exposure_dir <- normalizePath(exposure_dir,mustWork=TRUE)
+  if(!requireNamespace("digest",quietly=TRUE)) fail_exposure("install digest to verify file fingerprints")
+  metadata_path <- file.path(exposure_dir,"exposure_manifest.json")
+  if(!file.exists(metadata_path)) fail_exposure("exposure_manifest.json is missing")
+  exposure_manifest <- jsonlite::fromJSON(metadata_path,simplifyVector=FALSE)
+  for(field in c("input_kind","currency"))
+    if(!identical(exposure_manifest[[field]],manifest[[field]])) fail_exposure(paste(field,"does not match this R research"))
+  for(field in c("initial_capital","fee_bp"))
+    if(!number_exposure(exposure_manifest[[field]],manifest[[field]])) fail_exposure(paste(field,"does not match this R research"))
+  if(!identical(exposure_manifest$currency,"USD") ||
+     !setequal(unlist(exposure_manifest$tickers),unlist(manifest$tickers)) ||
+     anyDuplicated(unlist(exposure_manifest$tickers))) fail_exposure("ETF basket or currency does not match")
+  if(!identical(exposure_manifest$engine,"native-R-exposure") ||
+     !identical(exposure_manifest$reconciliation$status,"passed")) fail_exposure("the frozen-run replay and contribution checks have not passed")
+  if(!number_exposure(exposure_manifest$lag_settings$primary,6) ||
+     !setequal(unlist(exposure_manifest$lag_settings$sensitivity),c(3,12)) ||
+     !number_exposure(exposure_manifest$min_model_months,36)) fail_exposure("the fixed factor-model settings do not match")
+  months_exposure <- sort(unique(as.character(tables$monthly_returns$Period)))
+  if(!length(months_exposure) || !identical(exposure_manifest$first_month,months_exposure[1]) ||
+     !identical(exposure_manifest$last_month,tail(months_exposure,1))) fail_exposure("study months do not match")
+  if(!identical(exposure_manifest$excluded_initial_month,months_exposure[1]))
+    fail_exposure("the initial construction month must be excluded from factor and regime analysis")
+  if(!scalar_exposure(exposure_manifest$price_sha256) ||
+     !grepl("^[a-fA-F0-9]{64}$",exposure_manifest$price_sha256) ||
+     !identical(tolower(exposure_manifest$price_sha256),tolower(manifest$price_sha256)))
+    fail_exposure("the price snapshot fingerprint does not match")
+  input_files_exposure <- c("portfolio_daily.csv","monthly_returns.csv","summary.csv","recovery.csv")
+  hash_exposure <- function(filename,directory,record) {
+    path <- file.path(directory,filename)
+    expected <- record[[filename]]
+    if(!file.exists(path) || !scalar_exposure(expected) || !is.character(expected) ||
+       !grepl("^[a-fA-F0-9]{64}$",expected)) fail_exposure(paste("missing file or SHA-256:",filename))
+    if(!identical(digest::digest(file=path,algo="sha256"),tolower(expected)))
+      fail_exposure(paste("SHA-256 mismatch:",filename))
+  }
+  for(filename in input_files_exposure) hash_exposure(filename,run_dir,exposure_manifest$input_hashes)
+  macro_status_exposure <- exposure_manifest$macro$status
+  if(!macro_status_exposure %in% c("available","not_requested")) fail_exposure("unknown macro-data status")
+  exposure_files <- exposure_allowed[seq_len(9)]
+  if(identical(macro_status_exposure,"available")) exposure_files <- exposure_allowed
+  if(!setequal(unlist(exposure_manifest$table_files),exposure_files) ||
+     anyDuplicated(unlist(exposure_manifest$table_files))) fail_exposure("the public table list does not match the approved schema")
+  for(filename in exposure_files) hash_exposure(filename,exposure_dir,exposure_manifest$output_hashes)
+  exposure_schemas <- list(
+    asset_map=c("Ticker","AssetClass","SourceURL","ClassificationStatus"),
+    exposure_monthly=c("Strategy","Period","Ticker","AssetClass","TradingDays","MeanIntervalBeginWeight","MeanCloseWeight","StartWeight","EndWeight"),
+    attribution_monthly=c("Strategy","Period","Component","Ticker","AssetClass","Amount","Contribution","StartNAV","EndNAV"),
+    attribution_summary=c("Strategy","Component","Ticker","AssetClass","Amount","Contribution"),
+    market_factors=c("Period","StockReturn","BondReturn","GoldReturn"),
+    market_panel=c("Period","EReturn","MReturn","Difference","ECashWeight","MCashWeight","StockReturn","BondReturn","GoldReturn","IncludeInRegression"),
+    market_regimes=c("Dimension","Group","N","EMean","MMean","DifferenceMean","MWinFrequency","ECashMean","MCashMean","MinEMonth","MinMMonth","Status"),
+    factor_coefficients=c("Model","Lag","Primary","Term","N","Estimate","SE","Lower95","Upper95","PValue","Status"),
+    factor_diagnostics=c("Model","Lag","Primary","N","K","R2","AdjustedR2","ResidualSD","Status"),
+    macro_monthly=c("Period","CPIAUCSL","CPIYoYPercent","FEDFUNDS","RateChangePP","USREC","InflationGroup","RateGroup","RecessionGroup"),
+    economic_regimes=c("Dimension","Group","N","EMean","MMean","DifferenceMean","MWinFrequency","ECashMean","MCashMean","MinEMonth","MinMMonth","Status"))
+  exposure_tables <- setNames(lapply(sub(".csv$","",exposure_files),function(name) {
+    value <- read.csv(file.path(exposure_dir,paste0(name,".csv")),stringsAsFactors=FALSE,check.names=FALSE,na.strings=c("","NA"))
+    if(!identical(names(value),exposure_schemas[[name]])) fail_exposure(paste("unexpected columns:",name))
+    value
+  }),sub(".csv$","",exposure_files))
+  weights_exposure <- exposure_tables$exposure_monthly
+  attribution_exposure <- exposure_tables$attribution_monthly
+  total_exposure <- exposure_tables$attribution_summary
+  if(!setequal(weights_exposure$Strategy,c("E","M")) ||
+     !setequal(weights_exposure$Period,months_exposure) ||
+     anyDuplicated(weights_exposure[c("Strategy","Period","Ticker")])) fail_exposure("monthly exposures are duplicated or incomplete")
+  expected_tickers_exposure <- c(unlist(manifest$tickers),"Cash")
+  for(key in unique(paste(weights_exposure$Strategy,weights_exposure$Period))) {
+    w <- weights_exposure[paste(weights_exposure$Strategy,weights_exposure$Period)==key,,drop=FALSE]
+    if(!setequal(w$Ticker,expected_tickers_exposure)) fail_exposure("monthly asset and cash sleeves are incomplete")
+    for(field in c("MeanIntervalBeginWeight","MeanCloseWeight","StartWeight","EndWeight"))
+      if(any(!is.finite(w[[field]])) || any(w[[field]] < -1e-10 | w[[field]] > 1+1e-10) ||
+         abs(sum(w[[field]])-1)>1e-8) fail_exposure(paste("weights do not reconcile:",field))
+  }
+  if(any(!is.finite(attribution_exposure$Contribution)) || any(!is.finite(attribution_exposure$Amount)) ||
+     !all(attribution_exposure$Component %in% c("ETF","Cash","Fees"))) fail_exposure("invalid contribution rows")
+  for(i in seq_len(nrow(tables$monthly_returns))) {
+    reference <- tables$monthly_returns[i,]
+    part <- attribution_exposure[attribution_exposure$Strategy==reference$Strategy & attribution_exposure$Period==reference$Period,,drop=FALSE]
+    if(!nrow(part) || abs(sum(part$Contribution)-reference$Return)>1e-10 ||
+       abs(sum(part$Amount)-(reference$EndValue-reference$StartValue))>1e-7+1e-10*abs(reference$EndValue) ||
+       any(abs(part$StartNAV-reference$StartValue)>1e-7) || any(abs(part$EndNAV-reference$EndValue)>1e-7))
+      fail_exposure(paste("monthly contribution does not reconcile:",reference$Strategy,reference$Period))
+  }
+  for(strategy in c("E","M")) {
+    part <- total_exposure[total_exposure$Strategy==strategy,,drop=FALSE]
+    reference <- summary[summary$Strategy==strategy,]
+    if(!nrow(part) || abs(sum(part$Contribution)-reference$TotalReturn)>1e-10 ||
+       abs(sum(part$Amount)-(reference$FinalValue-reference$InitialCapital))>1e-7+1e-10*abs(reference$FinalValue))
+      fail_exposure(paste("full-sample contribution does not reconcile:",strategy))
+  }
+  panel_exposure <- exposure_tables$market_panel
+  coefficients_exposure <- exposure_tables$factor_coefficients
+  diagnostics_exposure <- exposure_tables$factor_diagnostics
+  model_status_exposure <- c("ok","insufficient_history","rank_deficient","constant_outcome","missing_proxies")
+  if(any(!coefficients_exposure$Status %in% model_status_exposure) ||
+     any(!diagnostics_exposure$Status %in% model_status_exposure) ||
+     !all(coefficients_exposure$Model %in% c("E","M","Difference")) ||
+     !all(coefficients_exposure$Term %in% c("Intercept","StockReturn","BondReturn","GoldReturn")))
+    fail_exposure("unknown model, term or estimation status")
+  if(nrow(panel_exposure)) {
+    included_exposure <- tolower(as.character(panel_exposure$IncludeInRegression)) %in% c("1","true")
+    if(anyDuplicated(panel_exposure$Period) || !identical(as.character(panel_exposure$Period),months_exposure) ||
+       !identical(included_exposure,c(FALSE,rep(TRUE,length(months_exposure)-1L))))
+      fail_exposure("factor and environment months are not the declared common sample")
+    if(any(abs(panel_exposure$Difference-(panel_exposure$MReturn-panel_exposure$EReturn))>1e-10))
+      fail_exposure("paired return differences do not match")
+  } else included_exposure <- logical()
+  if(identical(macro_status_exposure,"available")) {
+    macro_exposure <- exposure_tables$macro_monthly
+    if(anyDuplicated(macro_exposure$Period) || !identical(as.character(macro_exposure$Period),months_exposure) ||
+       any(!macro_exposure$USREC %in% c(0,1))) fail_exposure("macro months do not match the research period")
+    missing_cpi_exposure <- is.na(macro_exposure$CPIAUCSL) | is.na(macro_exposure$CPIYoYPercent)
+    missing_policy_exposure <- exposure_manifest$macro$missing_policy
+    if(is.null(missing_policy_exposure)) missing_policy_exposure <- "strict"
+    if(!missing_policy_exposure %in% c("strict","explicit_known_cpi_gap")) fail_exposure("unknown macro missing-data policy")
+    documented_gap_exposure <- FALSE
+    for(record in exposure_manifest$macro$missing_observations) {
+      if(identical(record$series,"CPIAUCSL") && identical(record$Period,"2025-10") &&
+         identical(record$source_url,"https://www.bls.gov/cpi/additional-resources/2025-federal-government-shutdown-impact-cpi-faq.htm"))
+        documented_gap_exposure <- TRUE
+    }
+    missing_months_exposure <- macro_exposure$Period[missing_cpi_exposure]
+    original_gap_exposure <- macro_exposure$Period=="2025-10"
+    derived_gap_exposure <- macro_exposure$Period=="2026-10"
+    if(any(missing_cpi_exposure) && (!identical(missing_policy_exposure,"explicit_known_cpi_gap") ||
+       !isTRUE(exposure_manifest$macro$allow_known_cpi_gap) || !documented_gap_exposure ||
+       any(!missing_months_exposure %in% c("2025-10","2026-10")) ||
+       any(!is.na(macro_exposure$CPIAUCSL[original_gap_exposure])) ||
+       any(!is.finite(macro_exposure$CPIAUCSL[derived_gap_exposure])) ||
+       any(macro_exposure$CPIAUCSL[derived_gap_exposure]<=0) ||
+       any(!is.na(macro_exposure$CPIYoYPercent[missing_cpi_exposure])) ||
+       any(macro_exposure$InflationGroup[missing_cpi_exposure]!="Missing")))
+      fail_exposure("undocumented or unexpected missing CPI observation")
+    observed_cpi_exposure <- !missing_cpi_exposure
+    if(any(!is.finite(macro_exposure$CPIAUCSL[observed_cpi_exposure])) ||
+       any(macro_exposure$CPIAUCSL[observed_cpi_exposure]<=0) ||
+       any(!is.finite(macro_exposure$CPIYoYPercent[observed_cpi_exposure])) ||
+       any(!is.finite(macro_exposure$FEDFUNDS)) || any(macro_exposure$FEDFUNDS<0) ||
+       any(!is.finite(macro_exposure$RateChangePP))) fail_exposure("macro values are missing or invalid outside the documented exception")
+    if(any(macro_exposure$InflationGroup[observed_cpi_exposure] != ifelse(macro_exposure$CPIYoYPercent[observed_cpi_exposure]>=3-1e-12,"InflationAtLeast3","InflationBelow3")) ||
+       any(macro_exposure$RecessionGroup!=ifelse(macro_exposure$USREC==1,"Recession","Expansion")))
+      fail_exposure("macro groups do not match observed values")
+    economic_exposure <- exposure_tables$economic_regimes
+    if((length(months_exposure)>1L && !setequal(economic_exposure$Dimension,c("Inflation","Rate","Recession"))) ||
+       (length(months_exposure)==1L && nrow(economic_exposure)>0L) ||
+       any(!economic_exposure$Status %in% c("descriptive","limited_sample","missing_data")))
+      fail_exposure("economic environment dimensions or statuses are invalid")
+    for(dimension in c("Inflation","Rate","Recession"))
+      if(sum(economic_exposure$N[economic_exposure$Dimension==dimension])!=length(months_exposure)-1L)
+        fail_exposure(paste("economic environment counts do not preserve the full common sample:",dimension))
+    missing_rows_exposure <- economic_exposure$Group=="Missing"
+    if(any(missing_rows_exposure) &&
+       (any(economic_exposure$Dimension[missing_rows_exposure]!="Inflation") ||
+        any(economic_exposure$Status[missing_rows_exposure]!="missing_data") ||
+        any(!is.na(economic_exposure$EMean[missing_rows_exposure])) ||
+        any(!is.na(economic_exposure$MMean[missing_rows_exposure])) ||
+        any(!is.na(economic_exposure$DifferenceMean[missing_rows_exposure]))))
+      fail_exposure("missing CPI group must retain counts without fabricated return comparisons")
+  }
+  # Preserve the public loader schema while excluding arbitrary fields and local inputs.
+  safe_fields_exposure <- c("schema_version","software_version","engine","input_kind","currency",
+    "initial_capital","fee_bp","tickers","first_month","last_month","price_sha256",
+    "proxy_status","proxy_tickers","excluded_initial_month","min_model_months")
+  exposure_public_metadata <- exposure_manifest[safe_fields_exposure]
+  exposure_public_metadata$input_hashes <- exposure_manifest$input_hashes[c(input_files_exposure,"manifest.json")]
+  exposure_public_metadata$output_hashes <- exposure_manifest$output_hashes[exposure_files]
+  exposure_public_metadata$table_files <- exposure_files
+  exposure_public_metadata$lag_settings <- list(primary=6L,sensitivity=c(3L,12L))
+  exposure_public_metadata$reconciliation <- list(status="passed",daily_money_tolerance=1e-7,monthly_rate_tolerance=1e-10)
+  exposure_public_metadata$macro <- list(status=macro_status_exposure,
+    retrospective_only=TRUE,revised_history=TRUE,point_in_time=FALSE,release_lag_modelled=FALSE,
+    series_links=list(CPIAUCSL="https://fred.stlouisfed.org/series/CPIAUCSL",
+      FEDFUNDS="https://fred.stlouisfed.org/series/FEDFUNDS",USREC="https://fred.stlouisfed.org/series/USREC"),
+    thresholds=list(inflation_yoy_percent=3,rate_change_pp=.05,numerical_tolerance=1e-12))
+  if(identical(macro_status_exposure,"available")) {
+    exposure_public_metadata$macro$missing_policy <- missing_policy_exposure
+    exposure_public_metadata$macro$allow_known_cpi_gap <- isTRUE(exposure_manifest$macro$allow_known_cpi_gap)
+    exposure_public_metadata$macro$missing_observations <- if(documented_gap_exposure && any(missing_cpi_exposure)) list(list(
+      series="CPIAUCSL",Period="2025-10",reason="No published all-items CPI for October 2025 following the federal funding lapse; no value imputed.",
+      source_url="https://www.bls.gov/cpi/additional-resources/2025-federal-government-shutdown-impact-cpi-faq.htm")) else list()
+    macro_source_fields_exposure <- c("id","title","source","units","seasonal_adjustment","frequency","source_url","usage","citation")
+    if(is.list(exposure_manifest$macro$series)) {
+      exposure_public_metadata$macro$series <- setNames(lapply(c("CPIAUCSL","FEDFUNDS","USREC"),function(id) {
+        record <- exposure_manifest$macro$series[[id]]
+        record[intersect(macro_source_fields_exposure,names(record))]
+      }),c("CPIAUCSL","FEDFUNDS","USREC"))
+    }
+  }
+  if(scalar_exposure(exposure_manifest$macro$retrieved_at) &&
+     grepl("^[0-9]{4}-[0-9]{2}-[0-9]{2}",exposure_manifest$macro$retrieved_at))
+    exposure_public_metadata$macro$retrieved_at <- exposure_manifest$macro$retrieved_at
+  class_labels_exposure <- c(US_Equity="美国股票",International_Equity="国际股票",US_Treasury="美国国债",
+    Gold="黄金",Commodities="大宗商品",REIT_Equity="REIT 股权",Cash="现金",Unclassified="未分类",TransactionCosts="交易费用")
+  label_class_exposure <- function(x) {
+    value <- unname(class_labels_exposure[x]); value[is.na(value)] <- x[is.na(value)]; value
+  }
+  label_model_exposure <- function(x) unname(c(E="E · 等权",M="M · 动量过滤",Difference="M − E")[x])
+  label_term_exposure <- function(x) unname(c(Intercept="截距",StockReturn="股票代理",BondReturn="国债代理",GoldReturn="黄金代理")[x])
+  model_labels_exposure <- c(ok="可估计",insufficient_history="月份不足",rank_deficient="代理共线或无波动",
+    constant_outcome="组合结果为常数",missing_proxies="缺少代理行情")
+  model_label_exposure <- function(x) unname(model_labels_exposure[x])
+  numeric_pp_exposure <- function(x,digits=3) ifelse(is.na(x),"—",formatC(100*x,format="f",digits=digits))
+  numeric_exposure <- function(x,digits=3) ifelse(is.na(x),"—",formatC(x,format="f",digits=digits))
+  regime_view_exposure <- function(x) {
+    dimension <- c(Stock="股票代理",Bond="国债代理",Gold="黄金代理",CashGroupM="M 现金配置",
+      Inflation="通胀",Rate="有效利率",Recession="衰退标记")
+    group <- c(Up="上涨月",Down="下跌月",Flat="持平月",None="现金约 0",Low="现金 >0 至 1/3",Mid="现金 >1/3 至 2/3",High="现金 >2/3",
+      InflationAtLeast3="CPI 同比 ≥3%",InflationBelow3="CPI 同比 <3%",Rising="月均利率上升",Falling="月均利率下降",Stable="月均利率近乎不变",
+      Recession="衰退月",Expansion="非衰退月",Missing="官方 CPI 缺值 · 不作比较")
+    n <- paste0(x$N,ifelse(x$N<24," †",""))
+    data.frame(环境=unname(dimension[x$Dimension]),分组=unname(group[x$Group]),月份数=n,
+      `E 月均收益(%)`=numeric_pp_exposure(x$EMean),`M 月均收益(%)`=numeric_pp_exposure(x$MMean),
+      `月均差(百分点)`=numeric_pp_exposure(x$DifferenceMean),check.names=FALSE)
+  }
+}
+```
+
+```{r}
+#| label: exposure-opening
+#| results: asis
+if(has_exposure) {
+  cat('\n## 市场暴露与经济环境 {#market-exposure-environment}\n\n')
+  cat('<p>这里把<strong>实际持有什么、损益怎样形成、与市场代理有何统计关系</strong>分开观察。',
+      '所有组合金额和收益仍沿用本报告的冻结行情、美元本金和费用；下文没有改变持仓规则。</p>')
+  if(!historical) cat('<p class="study-note">本节配置、收益贡献及代理回归仍来自虚构 ETF；只演示方法，不代表真实市场证据。若另加真实宏观数据，分组也不会把合成策略变成历史投资结果。</p>')
+  cash_exposure <- weights_exposure[weights_exposure$Ticker=="Cash",,drop=FALSE]
+  average_cash_exposure <- vapply(c("E","M"),function(strategy) {
+    x <- cash_exposure[cash_exposure$Strategy==strategy,,drop=FALSE]
+    weighted.mean(x$MeanIntervalBeginWeight,x$TradingDays)
+  },numeric(1))
+  cat('<p class="finding">在全部日收益区间开始前，E 的平均现金权重为 ',pct(average_cash_exposure["E"],2),
+      '，M 为 ',pct(average_cash_exposure["M"],2),'。配置权重来自实际资产路径；',
+      '它与后面回归中的敏感度系数是不同概念。</p>',sep="")
+  cat('<p class="small-note">区间起点使用前一交易日收盘后的实际权重，再对月内交易日求平均。',
+      '首次建仓前是 100% 现金，所以 E 的全样本起点现金均值也可能略大于零。',
+      '另存的收盘均值反映当日收益与收盘调仓后的状态，不能倒用来解释同一天的价格变化。</p>')
+  cat('\n### 实际配置：现金何时增加，资产暴露怎样变化\n\n')
+}
+```
+
+```{r}
+#| label: exposure-cash
+#| fig-alt: "E 与 M 每月平均日收益区间起点现金权重。"
+#| fig-cap: "现金使用实际区间起点权重，并按月内交易日平均；不是当月收益的预先已知解释变量。"
+#| fig-height: 3.5
+if(has_exposure) {
+  cash_exposure$Month <- as.Date(paste0(cash_exposure$Period,"-01"))
+  print(ggplot(cash_exposure,aes(Month,MeanIntervalBeginWeight,color=Strategy))+
+    geom_line(linewidth=.8)+scale_strategy()+scale_y_continuous(labels=pct,limits=c(0,1))+
+    labs(x=NULL,y="平均现金权重"))
+}
+```
+
+```{r}
+#| label: exposure-weights
+#| fig-alt: "两种策略按互斥资产类别汇总的平均实际区间起点权重。"
+#| fig-cap: "全样本按实际交易日数加权汇总；未确认类别的 ETF 明确保留为未分类。"
+#| fig-height: 4.2
+if(has_exposure) {
+  class_weight_exposure <- aggregate(cbind(Weighted=weights_exposure$MeanIntervalBeginWeight*weights_exposure$TradingDays,
+    Days=weights_exposure$TradingDays),by=list(Strategy=weights_exposure$Strategy,AssetClass=weights_exposure$AssetClass),FUN=sum)
+  # Each class's denominator is all trading days, not ticker-days within that class.
+  day_totals_exposure <- aggregate(TradingDays~Strategy,cash_exposure,FUN=sum)
+  class_weight_exposure$MeanWeight <- class_weight_exposure$Weighted/day_totals_exposure$TradingDays[match(class_weight_exposure$Strategy,day_totals_exposure$Strategy)]
+  class_weight_exposure$ClassLabel <- label_class_exposure(class_weight_exposure$AssetClass)
+  print(ggplot(class_weight_exposure,aes(ClassLabel,MeanWeight,fill=Strategy))+
+    geom_col(position=position_dodge(width=.75),width=.65)+coord_flip()+
+    scale_fill_manual(values=colors,labels=c(E="E · 等权",M="M · 动量过滤"))+
+    scale_y_continuous(labels=pct)+labs(x=NULL,y="平均实际权重"))
+}
+```
+
+```{r}
+#| label: exposure-attribution-intro
+#| results: asis
+if(has_exposure) {
+  cat('\n### 收益贡献：实际美元损益如何加总\n\n')
+  cat('<p>逐日先用<strong>此前已经持有的资产价值</strong>计算各 ETF 的美元损益，',
+      '收盘调仓费用单列为负数；现金名义损益为 0。每日合计须等于组合资产变化，',
+      '各月损益除以该月初始资产后须加总为实际月收益。</p>')
+  cat('<p>下面把全样本各项美元损益除以<strong>同一初始本金</strong>，因此可加总为组合累计收益。',
+      '<strong>这些贡献不是 CAGR 的拆分，也不是各 ETF 独立持有收益。</strong>',
+      '没有用“月均权重 × ETF 月收益”代替真实持仓计算。</p>')
+}
+```
+
+```{r}
+#| label: exposure-attribution-chart
+#| fig-alt: "各资产类别和交易费用对组合累计收益的实际贡献。"
+#| fig-cap: "各项实际损益除以初始本金，单位为百分点；合计与各策略累计收益一致。"
+#| fig-height: 4.5
+if(has_exposure) {
+  contribution_class_exposure <- aggregate(cbind(Amount,Contribution)~Strategy+AssetClass,total_exposure,FUN=sum)
+  contribution_class_exposure$ClassLabel <- label_class_exposure(contribution_class_exposure$AssetClass)
+  print(ggplot(contribution_class_exposure,aes(ClassLabel,Contribution,fill=Strategy))+
+    geom_hline(yintercept=0,color="#9baeb9")+geom_col(position=position_dodge(width=.75),width=.65)+
+    coord_flip()+scale_fill_manual(values=colors,labels=c(E="E · 等权",M="M · 动量过滤"))+
+    scale_y_continuous(labels=function(x) paste0(formatC(100*x,format="f",digits=0)," pp"))+
+    labs(x=NULL,y="累计收益贡献（百分点）"))
+}
+```
+
+```{r}
+#| label: exposure-attribution-table
+#| results: asis
+if(has_exposure) {
+  v <- contribution_class_exposure
+  v <- data.frame(策略=v$Strategy,类别=v$ClassLabel,`实际损益(USD)`=money(v$Amount),
+    `累计收益贡献(百分点)`=numeric_pp_exposure(v$Contribution,2),check.names=FALSE)
+  html_table(v)
+  cat('<p class="small-note">交易费用显示实际直接支出占初始本金的比例，',
+      '并不等于两个费率情景之间的最终收益差。现金直接收益为零，',
+      '<strong>不代表持有现金没有机会成本或没有影响</strong>；现金与少跌、少赚的关系还取决于何时减少了哪些资产。',
+      '这里没有用一个未说明的反事实把现金机会成本归为因果贡献。</p>')
+  unknown_exposure <- exposure_tables$asset_map[exposure_tables$asset_map$ClassificationStatus=="unclassified",,drop=FALSE]
+  if(nrow(unknown_exposure)) cat('<p class="study-note">尚未确认类别的 ETF：',esc(paste(unknown_exposure$Ticker,collapse="、")),
+    '。其损益仍完整计入，类别保留为“未分类”，没有按代码名称猜测。</p>',sep="")
+  cat('<details><summary>展开月度配置与贡献的读法</summary><p>月度配置表同时保留区间起点均值、收盘均值、月初与月末权重；',
+      '贡献表保留每只 ETF、现金和费用的实际金额、贡献以及同月起止资产。',
+      '报告逐月重新核对贡献合计与原组合收益，不公开每只 ETF 的完整逐日持仓或收益序列。</p></details>')
+  cat('\n### 市场代理敏感度：股票、国债与黄金\n\n')
+  proxy_names_exposure <- unlist(exposure_manifest$proxy_tickers)
+  if(length(proxy_names_exposure)==3L && is.null(names(proxy_names_exposure)))
+    names(proxy_names_exposure) <- c("股票","国债","黄金")
+  cat('<p>回归使用月度原始收益：组合收益 = 截距 + 股票代理系数 × 股票代理收益 + 国债代理系数 × 国债代理收益 + 黄金代理系数 × 黄金代理收益。',
+      '三类市场代理为 ',esc(paste(names(proxy_names_exposure),proxy_names_exposure,sep=" = ",collapse="；")),
+      '。它们是具体 ETF 的价格收益代理，不能覆盖全部市场风险。</p>',sep="")
+  cat('<p>系数 β = 0.5 的含义是：在该回归中，同时控制另两个代理后，',
+      '某代理同月收益高 1 个百分点时，组合收益平均相差约 0.5 个百分点。',
+      '<strong>β 不是实际持仓百分比，原始收益回归的截距也不是风险调整后 alpha。</strong>',
+      '现金收益列恒为零，不作为一个可估计的回归因子；国际股票、REIT 与商品等其他暴露并未由这三种代理完整覆盖，',
+      '残差和截距不能被解释为策略独立创造的收益。</p>')
+  cat('<p class="small-note">首个建仓月 ',esc(exposure_manifest$excluded_initial_month),
+      ' 从新回归及环境分组中排除，因为组合从现金入场、首个执行日仅发生建仓费；',
+      '代理则按前月末到当月末计算完整月收益。原有配对均值分析保留其原来月份口径。',
+      '主设定固定 HAC 6 阶，3 / 12 阶作敏感性对照；至少 36 个完整连续月份，',
+      '95% 区间使用 N − K 的 t 临界值，K 包括截距。相关关系不证明动量或现金配置的因果效果。</p>',sep="")
+  diag_primary_exposure <- diagnostics_exposure[diagnostics_exposure$Lag==6,,drop=FALSE]
+  v <- data.frame(模型=label_model_exposure(diag_primary_exposure$Model),月份数=diag_primary_exposure$N,
+    `R²`=numeric_exposure(diag_primary_exposure$R2),`调整后 R²`=numeric_exposure(diag_primary_exposure$AdjustedR2),
+    状态=model_label_exposure(diag_primary_exposure$Status),check.names=FALSE)
+  html_table(v,caption="回归可用性与拟合描述；较高 R² 不代表因果解释充分。")
+}
+```
+
+```{r}
+#| label: exposure-factor-plot
+#| fig-alt: "三类 ETF 代理在 E、M 和收益差模型中的系数及预设 HAC 6 阶的 95% 置信区间。"
+#| fig-cap: "系数的量纲是组合收益百分点 / 代理收益百分点，不能读作持仓权重。"
+#| fig-height: 4.6
+if(has_exposure) {
+  coefficient_primary_exposure <- coefficients_exposure[coefficients_exposure$Lag==6 & coefficients_exposure$Term!="Intercept" & coefficients_exposure$Status=="ok",,drop=FALSE]
+  if(nrow(coefficient_primary_exposure)) {
+    coefficient_primary_exposure$TermLabel <- label_term_exposure(coefficient_primary_exposure$Term)
+    coefficient_primary_exposure$ModelLabel <- label_model_exposure(coefficient_primary_exposure$Model)
+    print(ggplot(coefficient_primary_exposure,aes(TermLabel,Estimate))+
+      geom_hline(yintercept=0,color="#9baeb9",linetype=2)+
+      geom_errorbar(aes(ymin=Lower95,ymax=Upper95),width=.15,color="#527a8c")+
+      geom_point(color="#196d8e",size=2.3)+coord_flip()+facet_wrap(~ModelLabel,nrow=1)+
+      labs(x=NULL,y="β 与 95% 区间"))
+  }
+}
+```
+
+```{r}
+#| label: exposure-factor-table
+#| results: asis
+if(has_exposure) {
+  if(!any(diag_primary_exposure$Status=="ok")) cat('<p class="study-note">本次没有满足预设条件的可估计因子模型。',
+    '缺少代理、月份不足、共线或常数结果均明确标记，没有静默删去因子或改用其他代理。</p>')
+  v <- coefficients_exposure[coefficients_exposure$Lag==6,,drop=FALSE]
+  view <- data.frame(模型=label_model_exposure(v$Model),项目=label_term_exposure(v$Term),
+    估计值=numeric_exposure(v$Estimate),`95% 区间`=ifelse(is.na(v$Lower95)|is.na(v$Upper95),"—",
+      paste0("[",numeric_exposure(v$Lower95),", ",numeric_exposure(v$Upper95),"]")),
+    状态=model_label_exposure(v$Status),check.names=FALSE)
+  html_table(view,caption="截距按月度小数收益显示；β 为无量纲系数。标准误、p 值和全部滞后设置在 CSV 中。")
+  cat('<details><summary>展开 3 / 12 阶敏感性对照</summary>')
+  v <- coefficients_exposure[coefficients_exposure$Lag %in% c(3,12),,drop=FALSE]
+  view <- data.frame(模型=label_model_exposure(v$Model),滞后=v$Lag,项目=label_term_exposure(v$Term),
+    估计值=numeric_exposure(v$Estimate),`95% 区间`=ifelse(is.na(v$Lower95)|is.na(v$Upper95),"—",
+      paste0("[",numeric_exposure(v$Lower95),", ",numeric_exposure(v$Upper95),"]")),
+    状态=model_label_exposure(v$Status),check.names=FALSE)
+  html_table(view)
+  cat('</details>')
+  cat('\n### 市场环境与现金配置：同月描述比较\n\n')
+  cat('<p>以下按股票、国债、黄金代理当月上涨、下跌或持平，以及 M 当月平均起点现金权重分组。',
+      '现金权重与当月市场收益可能共同变化，因此是同期描述，不能当作外生原因或已知的预测变量。',
+      '每行保留月份数量；不把不连续的分组月份拼成一条路径计算 CAGR、最大回撤或恢复期，也不做分组显著性筛选。</p>')
+  if(nrow(exposure_tables$market_regimes)) html_table(regime_view_exposure(exposure_tables$market_regimes),
+    caption="月均收益用 %，M − E 差额用百分点；† 表示少于 24 个月，样本较少。")
+  else cat('<p class="empty-note">缺少可比较代理或完整月份，未生成市场环境分组。</p>')
+  cat('\n### 真实宏观环境：通胀、有效利率与衰退\n\n')
+  if(identical(macro_status_exposure,"available")) {
+    cat('<p>宏观层使用 FRED 的 <a href="https://fred.stlouisfed.org/series/CPIAUCSL">CPIAUCSL</a>、',
+      '<a href="https://fred.stlouisfed.org/series/FEDFUNDS">FEDFUNDS</a> 和 ',
+      '<a href="https://fred.stlouisfed.org/series/USREC">USREC</a>。',
+      'CPI 数据源为美国劳工统计局；有效联邦基金利率源于美国联储理事会；',
+      'USREC 是圣路易斯联储依据 NBER 周期日期形成的月度衰退解释指标，分组直接沿用该序列的 0 / 1 标记。</p>')
+    cat('<p class="study-note"><strong>这些是下载时可见的修订历史，用于事后解释。</strong>',
+      '没有还原每个月当时的发布版本或建模发布滞后，衰退标记也可能在事后认定；',
+      '不能将分组用于声称当时已经知道的交易信号或样本外择时效果。</p>')
+    cat('<p>分组预先固定为 CPI 同比 ≥3% / <3%；月均有效联邦基金利率较前月变动 >0.05 个百分点为上升、',
+      '<−0.05 个百分点为下降，其余近乎不变；USREC 为 1 / 0 时分别标为衰退 / 非衰退。',
+      '3% 是本研究的描述切点，不是官方通胀目标。有效利率月均变化不等同政策目标利率的加息或降息周期。',
+      '<strong>宏观利率序列不改变组合现金利息仍为 0 的假设。</strong></p>')
+    if(any(missing_cpi_exposure)) {
+      comparison_months_exposure <- length(months_exposure)-1L
+      observed_inflation_exposure <- sum(observed_cpi_exposure & macro_exposure$Period %in% months_exposure[-1])
+      cat('<p class="study-note"><strong>保留完整 ETF 研究区间，明确显示官方缺值：</strong>',
+        '2025 年 10 月 CPI 没有发布，详见 <a href="https://www.bls.gov/cpi/additional-resources/2025-federal-government-shutdown-impact-cpi-faq.htm">美国劳工统计局的停摆影响说明</a>。',
+        '这也会使覆盖到 2026 年 10 月时的同比缺少上年基数。本次无法分类的通胀月份为 ',esc(paste(missing_months_exposure,collapse="、")),
+        '；没有插值或用相邻月份替代。缺失观测及无法计算的同比留空，通胀分组单列为“缺值”，不进入通胀组均值；',
+        '其 ETF 收益、代理回归、利率和衰退分组仍保留。排除首个建仓月后，共 ',comparison_months_exposure,
+        ' 个共同月份，其中 ',observed_inflation_exposure,' 个月具有可分类通胀值，',comparison_months_exposure-observed_inflation_exposure,
+        ' 个月明确列为缺值。</p>',sep="")
+    }
+  } else cat('<p class="empty-note">本次未提供经核验的宏观快照，未生成宏观环境结论。可先下载宏观快照，再为同一 R 结果生成新的暴露研究。</p>')
+}
+```
+
+```{r}
+#| label: exposure-macro-path
+#| fig-alt: "研究期的 CPI 同比、月均有效联邦基金利率和 FRED 月度衰退标记。"
+#| fig-cap: "真实宏观修订历史，仅作事后背景；它们不是策略当时可用的信息集。"
+#| fig-height: 5.4
+if(has_exposure && identical(macro_status_exposure,"available")) {
+  macro_lines_exposure <- rbind(
+    data.frame(Month=as.Date(paste0(macro_exposure$Period,"-01")),Series="CPI 同比（%）",Value=macro_exposure$CPIYoYPercent),
+    data.frame(Month=as.Date(paste0(macro_exposure$Period,"-01")),Series="有效联邦基金利率月均（%）",Value=macro_exposure$FEDFUNDS),
+    data.frame(Month=as.Date(paste0(macro_exposure$Period,"-01")),Series="USREC 衰退标记（0 / 1）",Value=macro_exposure$USREC))
+  # Separate contiguous pieces so a missing official CPI observation is never
+  # visually bridged by a step joining its neighbouring valid months.
+  macro_lines_exposure$Segment <- ave(is.na(macro_lines_exposure$Value),macro_lines_exposure$Series,FUN=cumsum)
+  print(ggplot(macro_lines_exposure,aes(Month,Value,group=interaction(Series,Segment)))+geom_step(color="#196d8e",linewidth=.65,na.rm=TRUE)+
+    facet_wrap(~Series,ncol=1,scales="free_y")+labs(x=NULL,y=NULL))
+}
+```
+
+```{r}
+#| label: exposure-macro-table-downloads
+#| results: asis
+if(has_exposure) {
+  if(identical(macro_status_exposure,"available")) {
+    html_table(regime_view_exposure(exposure_tables$economic_regimes),
+      caption="描述性分组，非连续资产路径。月均收益用 %，M − E 差额用百分点；† 表示少于 24 个月。官方缺值单列，均值留空。")
+    cat('<p class="small-note">分组数量、单月最差收益、M 收益较高的历史比例及同期现金权重均保留在环境 CSV 中。',
+      '少数衰退月份不能代表所有危机；这些比较不消除标的选择、历史修订、市场结构变化或共同驱动因素。</p>')
+  }
+  cat('\n### 暴露、贡献与经济环境数据下载\n\n')
+  labels_exposure <- c(asset_map="资产类别与可核验分类来源",exposure_monthly="月度实际资产与现金暴露",
+    attribution_monthly="月度实际损益与费用贡献",attribution_summary="全样本累计收益贡献",
+    market_factors="月度市场代理收益",market_panel="组合与代理的共同月度样本",
+    market_regimes="市场与现金配置环境描述",factor_coefficients="代理回归系数与 HAC 区间",
+    factor_diagnostics="回归样本、拟合与状态",macro_monthly="FRED 月度宏观值与固定分组",
+    economic_regimes="通胀、利率与衰退环境描述")
+  base_exposure <- manifest$data_base_url
+  online_exposure <- scalar_exposure(base_exposure) && is.character(base_exposure) && nzchar(base_exposure)
+  if(online_exposure) base_exposure <- sub("/$","",base_exposure)
+  cat('<div class="download-grid">')
+  for(filename in exposure_files) {
+    name <- sub(".csv$","",filename)
+    path <- file.path(exposure_dir,filename)
+    payload <- gsub("[\r\n]","",jsonlite::base64_enc(readBin(path,"raw",n=file.info(path)$size)))
+    cat('<div class="download-item"><span>',esc(labels_exposure[name]),'</span><a download="',filename,
+      '" href="data:text/csv;base64,',payload,'">下载 CSV</a>',sep="")
+    if(online_exposure) cat('<a class="published-link" href="',esc(paste0(base_exposure,"/",filename)),'">在线文件</a>',sep="")
+    cat('</div>')
+  }
+  payload <- gsub("[\r\n]","",jsonlite::base64_enc(charToRaw(enc2utf8(jsonlite::toJSON(exposure_public_metadata,
+    auto_unbox=TRUE,pretty=TRUE,null="null",digits=16)))))
+  cat('<div class="download-item"><span>暴露研究来源指纹与方法</span><a download="exposure_manifest.json" href="data:application/json;base64,',
+    payload,'">下载 JSON</a>',sep="")
+  if(online_exposure) cat('<a class="published-link" href="',esc(paste0(base_exposure,"/exposure_manifest.json")),'">在线文件</a>',sep="")
+  cat('</div></div><p class="small-note">下载只含月度派生表、实际损益贡献、公开宏观值、固定设置与指纹。',
+    '不嵌入 ETF 原始逐日价格、逐只 ETF 日度持仓与收益、私人路径、Stata 许可或原始日志。</p>')
+}
+```

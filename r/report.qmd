@@ -21,6 +21,7 @@ execute:
 params:
   run_dir: null
   stata_dir: null
+  exposure_dir: null
 ---
 
 ```{r}
@@ -605,6 +606,11 @@ if(has_stata) {
   cat('<p class="small-note">Stata ',esc(stata_tables$stata_runtime$StataVersion),' · ',
       esc(stata_tables$stata_runtime$OS),'。恢复时长采用日历天数；截至期末未恢复时日期和时长留空。</p></details>',sep="")
 }
+```
+
+```{r}
+#| label: exposure-appendix
+#| child: exposure-report.qmd
 ```
 
 ## 数据、规则与下载

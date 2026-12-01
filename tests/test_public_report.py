@@ -75,3 +75,35 @@ def test_public_stata_export_rejects_stale_results_and_keeps_only_allowlist(tmp_
     with pytest.raises(ValueError,match='fingerprint|hash|match'):
         exporter.export_public(run,report,tmp_path/'stale',stata_directory=native)
     assert not (tmp_path/'stale').exists()
+
+
+def test_public_exposure_export_checks_identity_and_excludes_private_inputs(tmp_path):
+    import hashlib
+    root=Path(__file__).resolve().parents[1]
+    run=root/'docs/reports/data'
+    directory=tmp_path/'exposure';directory.mkdir()
+    files=[name+'.csv' for name in ('asset_map','exposure_monthly','attribution_monthly','attribution_summary','market_factors','market_panel','market_regimes','factor_coefficients','factor_diagnostics')]
+    for name in files:(directory/name).write_text('Status\nok\n')
+    (directory/'_inputs').mkdir()
+    (directory/'_inputs/prices.csv').write_text('PRIVATE_PRICE_SENTINEL')
+    (directory/'local.log').write_text('PRIVATE_LOG_SENTINEL')
+    source=json.loads((run/'manifest.json').read_text())
+    meta={k:source[k] for k in ('input_kind','currency','initial_capital','fee_bp','tickers','price_sha256')}
+    meta.update(schema_version=1,software_version='0.5.0',engine='native-R-exposure',first_month='2008-01',last_month='2025-12',
+      table_files=files,input_hashes={n:hashlib.sha256((run/n).read_bytes()).hexdigest() for n in ('portfolio_daily.csv','monthly_returns.csv','summary.csv','recovery.csv','manifest.json')},
+      output_hashes={n:hashlib.sha256((directory/n).read_bytes()).hexdigest() for n in files},reconciliation={'status':'passed'},
+      proxy_status='available',proxy_tickers=['SPY','IEF','GLD'],excluded_initial_month='2008-01',min_model_months=36,
+      lag_settings={'primary':6,'sensitivity':[3,12]},macro={'status':'not_requested'},private_path='PRIVATE_PATH_SENTINEL')
+    (directory/'exposure_manifest.json').write_text(json.dumps(meta))
+    report=tmp_path/'report.html';report.write_text('<html>Study</html>')
+    published=tmp_path/'published'
+    load_module().export_public(run,report,published,exposure_directory=directory)
+    assert all((published/'data'/name).is_file() for name in files)
+    assert not (published/'data/_inputs').exists()
+    assert not (published/'data/local.log').exists()
+    assert 'PRIVATE_' not in (published/'data/exposure_manifest.json').read_text()
+    meta['input_hashes']['summary.csv']='0'*64
+    (directory/'exposure_manifest.json').write_text(json.dumps(meta))
+    with pytest.raises(ValueError,match='hash|fingerprint|match'):
+        load_module().export_public(run,report,tmp_path/'stale',exposure_directory=directory)
+    assert not (tmp_path/'stale').exists()
