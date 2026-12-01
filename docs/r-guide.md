@@ -1,6 +1,6 @@
 # 用 R / RStudio 运行研究
 
-这条路线在 R 中直接下载、校验和计算，不调用 Python。建议先跑合成数据，确认环境可用，再处理真实 ETF 行情。完整代码来自仓库的 `r/`；独立 Skill ZIP 中对应 `assets/r/`。
+这条路线在 R 中直接下载、校验和计算，不调用 Python；还可继续研究实际配置、收益贡献、市场代理和经济环境。建议先跑合成数据，确认环境可用，再处理真实 ETF 行情。完整代码来自仓库的 `r/`；独立 Skill ZIP 中对应 `assets/r/`。Stata 独立核对是另一个可选步骤。
 
 ## 在 RStudio 中开始
 
@@ -91,11 +91,55 @@ Rscript r/run.R report --run-dir runs/r-study --output runs/r-study/report.html
 | `etf_selection_rates.csv` | ETF 在动量信号中的入选频率 |
 | `fee_tables.csv` | 0 / 5 / 10 / 20 bp 及指定费用的比较 |
 | `manifest.json` | 输入类型、资金、费用、实际日期、来源和文件指纹 |
+| `exposure/`（可选） | 实际配置与贡献、市场代理模型；加入宏观快照后还有经济环境表和附录来源清单 |
 
 CSV 中收益、回撤和权重是小数，`0.10` 为 10%，`-0.05` 为 −5%；年化收益差换成百分数后按“百分点”解释。总收益包含首次建仓费；年化波动率排除首次纯费用行。年化收益按实际经过天数除以 365.25 计算。最大回撤相对该路径此前高点，初始扣费前现金也可构成高点。
+
+## 添加市场暴露与经济环境附录
+
+沿用已完成的 R 运行目录和本地冻结价格，不重新下载 ETF 行情：
+
+```bash
+Rscript r/run.R exposure --run-dir runs/r-study --output-dir runs/r-study/exposure
+Rscript r/run.R report --run-dir runs/r-study --output runs/r-study/report-with-exposure.html
+```
+
+`exposure` 会按原资金、费率、区间和规则重跑，并与原四张组合表及清单对账。原目录需要仍保存 `_inputs/prices.csv`；只有公开组合派生表时，不能重建逐资产贡献。普通报告自动识别 `<运行目录>/exposure/`；另放目录时加 `--exposure-dir`。两条命令也可用于 `runs/r-demo`，但演示代理会明确标为虚构。输出目录和 HTML 文件均使用新名称。
+
+这一层在 R 中独立完成，不增加 R 包依赖。月度实际权重区分收益发生前与收盘后的持仓；逐资产与费用贡献加总到真实月收益。全区间贡献对应累计收益，不分解 CAGR；现金直接收益为零，也不表示现金机会成本为零。SPY / IEF / GLD 的历史代理系数表示共同变动关系，不等于实际股票 / 债券 / 黄金权重。
+
+代理模型至少需要 36 个连续完整月，固定 Newey–West 6 阶为主、3 / 12 阶为敏感性。仅在模型和环境比较中排除首个建仓月；六只 ETF 案例因此使用 215 个月，原收益路径及原 Stata 216 个月均值分析不变。篮子缺少代理时，实际配置与贡献仍可生成；需补充有来源的代理价格后才能完成该模型，不会把代理加入策略持仓。
+
+### 使用真实宏观快照
+
+完成真实 `runs/r-study` 后，可下载 FRED 官方月度序列，无需 API 密钥：
+
+```bash
+Rscript r/run.R macro-download --start 2008-01 --end 2025-12 \
+  --output-dir local-data/macro-snapshot --allow-known-cpi-gap yes
+Rscript r/run.R exposure --run-dir runs/r-study --output-dir runs/r-study/exposure-macro \
+  --macro-dir local-data/macro-snapshot
+Rscript r/run.R report --run-dir runs/r-study \
+  --exposure-dir runs/r-study/exposure-macro \
+  --output runs/r-study/report-with-economic-context.html
+```
+
+这一段用新的 `exposure-macro` 目录，并在报告中显式选择它；再次运行时继续换新名称。下载保留 CPIAUCSL、FEDFUNDS、USREC 的来源、单位、历史预热和文件指纹，之后复用同一份快照。`--allow-known-cpi-gap yes` 只表示知情保留官方未发布的 2025 年 10 月 CPI 缺口：通胀未知月份单列、不计入高低通胀比较，利率与衰退仍保留该月。默认不传时严格报错，其他缺月不能用此选项绕过。详见[官方来源与缺口处理](exposure-guide.md#加入真实通胀利率与衰退数据)。
+
+宏观历史为下载时的修订后版本，按观测月份事后分组，未模拟真实发布日期或当时版本。不能把分组作为当时已知信号；有效利率也不改变现金零息规则。分组同时列月份数，短组明确提示样本有限，不拼成假想 CAGR 或最大回撤。完整算法、输出文件和隐私边界见[市场暴露与经济环境指南](exposure-guide.md)。
+
+### 按需用 Stata 核对三代理回归
+
+安装并激活 Stata 19+、准备项目 Python 依赖后，可运行：
+
+```bash
+python3 stata/factor_run.py --input-dir runs/r-study/exposure-macro --output-dir runs/stata-factors
+```
+
+独立 Skill 使用 `assets/stata/factor_run.py` 的实际路径。它用 Stata 原生 `newey` 复核同一组模型与固定滞后，不替代 R 回测，也不等同于原来的同月 M−E 均值附录。没有 Stata 不影响 R 分析与 HTML 导出。许可与环境设置见 [Stata 指南](stata-guide.md)。
 
 ## 与原归档案例的关系
 
 [原六只 ETF 案例](case-study.md)保留 Python 引擎、2008 年 600 单位初始现金及连续净值划分开发 / 验证 / 留出期的口径。新 R 主研究默认初始资金为 10,000 美元，滚动窗口则逐个独立建仓。这些口径对应不同问题，金额和窗口结果应分别阅读。复现原归档数字还需要同一份原价格快照与开发期目标权重；仅换用相同代码不能保证新下载行情复现旧快照。
 
-[返回首页](../README.md) · [在 Codex 中安装](installation.md)
+[返回首页](../README.md) · [在 Codex 中安装](installation.md) · [市场暴露与经济环境](exposure-guide.md)
