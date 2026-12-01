@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "software_version": "0.4.0",
+  "software_version": "0.5.0",
   "engine": "native-R",
   "input_kind": "historical",
   "currency": "USD",
@@ -51,22 +51,12 @@
     "jsonlite": "2.0.0",
     "digest": "0.6.39"
   },
-  "verification": {
-    "matched": true,
-    "strategies": 2,
-    "daily_rows_per_strategy": 4529,
-    "execution_dates": 216,
-    "fee_bp": 10,
-    "money_absolute_tolerance": 1e-07,
-    "rate_absolute_tolerance": 1e-10,
-    "relative_tolerance": 1e-10,
-    "R_Python_same_snapshot": true
-  },
   "source": {
     "provider": "Yahoo Finance",
     "download_client": "yfinance 1.7.0",
     "price_field": "Adj Close",
-    "currency": "USD"
+    "currency": "USD",
+    "verification": "本地冻结快照；原生 R 与 Python 路径已逐日交叉复核"
   },
   "table_files": [
     "allocation_summary.csv",
@@ -100,5 +90,30 @@
     "stata_subperiods.csv",
     "stata_runtime.csv"
   ],
-  "stata_manifest_file": "stata_manifest.json"
+  "stata_manifest_file": "stata_manifest.json",
+  "exposure_table_files": [
+    "asset_map.csv",
+    "exposure_monthly.csv",
+    "attribution_monthly.csv",
+    "attribution_summary.csv",
+    "market_factors.csv",
+    "market_panel.csv",
+    "market_regimes.csv",
+    "factor_coefficients.csv",
+    "factor_diagnostics.csv",
+    "macro_monthly.csv",
+    "economic_regimes.csv"
+  ],
+  "exposure_manifest_file": "exposure_manifest.json",
+  "verification": {
+    "matched": true,
+    "strategies": 2,
+    "daily_rows_per_strategy": 4529,
+    "execution_dates": 216,
+    "fee_bp": 10,
+    "money_absolute_tolerance": 1e-07,
+    "rate_absolute_tolerance": 1e-10,
+    "relative_tolerance": 1e-10,
+    "R_Python_same_snapshot": true
+  }
 }
