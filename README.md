@@ -7,8 +7,8 @@
 用同一份历史行情，比较等权配置与十二个月动量过滤。<br>
 从自然语言提问，到可复跑的回测、统计分析与 HTML 研究报告。
 
-[![R checks](https://github.com/zhayuyun533-a11y/cross-asset-etf-research/actions/workflows/r-tests.yml/badge.svg?branch=main)](https://github.com/zhayuyun533-a11y/cross-asset-etf-research/actions/workflows/r-tests.yml)
-[![Python checks](https://github.com/zhayuyun533-a11y/cross-asset-etf-research/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/zhayuyun533-a11y/cross-asset-etf-research/actions/workflows/tests.yml)
+[![R checks](https://github.com/zhayuyun533-a11y/cross-asset-etf-research/actions/workflows/r-tests.yml/badge.svg?branch=main)](https://github.com/zhayuyun533-a11y/cross-asset-etf-research/actions/workflows/r-tests.yml?query=branch%3Amain)
+[![Python checks](https://github.com/zhayuyun533-a11y/cross-asset-etf-research/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/zhayuyun533-a11y/cross-asset-etf-research/actions/workflows/tests.yml?query=branch%3Amain)
 [![License: MIT](https://img.shields.io/badge/License-MIT-2563eb.svg)](LICENSE)
 
 **[在线阅读研究报告](https://zhayuyun533-a11y.github.io/cross-asset-etf-research/)** · **[下载 Skill](./cross-asset-etf-research.zip?raw=1)** · **[下载离线报告与数据](./cross-asset-etf-report.zip?raw=1)**
@@ -249,6 +249,8 @@ Rscript r/run.R report --run-dir runs/r-demo --output runs/r-demo/report-with-ex
 ## 可复现性与公开边界
 
 原生 R 和 Python 已用六只 ETF 的同一快照核对 **4,529 个交易日**的净值、费用和收益，以及 **216 次调仓目标**；Stata 从派生路径独立复算指标和恢复事件。**v0.5.0 本地验证通过 196 项 Python 自动测试**（含 11 项新增 Stata 三代理模型测试），**5 个原生 R 测试文件全部通过**；六只 ETF、215 个月的三代理模型也经本机 Stata 独立复核通过。上方徽章显示当前主分支的检查状态。
+
+自动检查在提交 PR、更新 PR 或更新 `main` 时运行，也可手动启动。功能分支先补齐文件再提交 PR；同一 PR 或分支有新提交时，自动取消尚未完成的旧检查。徽章入口只显示 `main` 的运行记录；Actions 历史中的旧失败不会因后续修复而消失，应结合分支和提交判断。
 
 | 公开提供 | 由研究者保存在本地 |
 | --- | --- |
