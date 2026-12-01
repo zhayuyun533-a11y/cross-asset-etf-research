@@ -36,6 +36,7 @@ def project(tmp_path):
         ".agents/skills/cross-asset-etf-research/references/r-workflow.md": "Native R workflow\n",
         ".agents/skills/cross-asset-etf-research/references/market-data.md": "Market data\n",
         ".agents/skills/cross-asset-etf-research/references/stata-workflow.md": "Stata workflow\n",
+        ".agents/skills/cross-asset-etf-research/references/exposure-workflow.md": "Exposure workflow\n",
         ".agents/skills/cross-asset-etf-research/__pycache__/setup.pyc": "cache",
         ".agents/skills/cross-asset-etf-research/.venv/private.txt": "environment",
         "src/etf_backtest/__init__.py": "__version__ = '0.1.0'\n",
@@ -54,9 +55,9 @@ def project(tmp_path):
         "LICENSE": "MIT license fixture\n",
         "pyproject.toml": (REPO / "pyproject.toml").read_text(encoding="utf-8"),
     }
-    for relative in ("core.R", "market_data.R", "demo.R", "analysis.R", "run.R", "setup.R", "example.R", "report.qmd", "report.css", "data/us_sessions.csv", "data/calendar-source.json"):
+    for relative in ("core.R", "market_data.R", "demo.R", "analysis.R", "run.R", "setup.R", "example.R", "report.qmd", "report.css", "data/us_sessions.csv", "data/calendar-source.json", "exposure.R", "exposure_run.R", "market_models.R", "macro_data.R", "exposure-report.qmd", "data/asset_classes.csv"):
         files[f"r/{relative}"] = "R fixture\n"
-    for relative in ("run.py", "research.do", "example.do"):
+    for relative in ("run.py", "research.do", "example.do", "factors.do", "factor_run.py"):
         files[f"stata/{relative}"] = "Stata fixture\n"
     for relative, text in files.items():
         path = root / relative
@@ -72,7 +73,7 @@ def test_exports_source_runtime_and_canonical_references_without_local_data(buil
     expected = {
         "SKILL.md", "agents/openai.yaml", "scripts/setup_runtime.py",
         "references/methodology.md", "references/price-only.md", "references/runtime.md",
-        "references/market-data.md", "references/r-workflow.md", "references/stata-workflow.md",
+        "references/market-data.md", "references/r-workflow.md", "references/stata-workflow.md", "references/exposure-workflow.md",
         "references/case-study.md",
         "references/holdout-drawdown.png", "LICENSE",
         "assets/engine/pyproject.toml", "assets/engine/LICENSE",
@@ -85,8 +86,8 @@ def test_exports_source_runtime_and_canonical_references_without_local_data(buil
         "assets/engine/src/etf_backtest/demo.py",
         "assets/engine/src/etf_backtest/market_data.py",
     }
-    expected.update(f"assets/r/{name}" for name in ("core.R", "market_data.R", "demo.R", "analysis.R", "run.R", "setup.R", "example.R", "report.qmd", "report.css", "data/us_sessions.csv", "data/calendar-source.json"))
-    expected.update(f"assets/stata/{name}" for name in ("run.py", "research.do", "example.do"))
+    expected.update(f"assets/r/{name}" for name in ("core.R", "market_data.R", "demo.R", "analysis.R", "run.R", "setup.R", "example.R", "report.qmd", "report.css", "data/us_sessions.csv", "data/calendar-source.json", "exposure.R", "exposure_run.R", "market_models.R", "macro_data.R", "exposure-report.qmd", "data/asset_classes.csv"))
+    expected.update(f"assets/stata/{name}" for name in ("run.py", "research.do", "example.do", "factors.do", "factor_run.py"))
     actual = {path.relative_to(skill).as_posix() for path in skill.rglob("*") if path.is_file()}
     assert actual == expected
     assert (skill / "assets/engine/pyproject.toml").read_bytes() == (project / "pyproject.toml").read_bytes()
