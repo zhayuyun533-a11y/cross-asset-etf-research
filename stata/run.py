@@ -157,7 +157,7 @@ def run_stata(input_directory, output_directory, *, stata=None):
         if list(runtime.columns) != ["StataVersion", "OS"] or len(runtime) != 1:
             raise ValueError("Unexpected Stata runtime metadata.")
         public = {key: manifest[key] for key in ("initial_capital", "currency", "fee_bp", "input_kind")}
-        public.update(schema_version=1, software_version="0.4.0", engine="native-Stata", stata_version=runtime.StataVersion.iloc[0], lag_settings=LAGS,
+        public.update(schema_version=1, software_version="0.5.1", engine="native-Stata", stata_version=runtime.StataVersion.iloc[0], lag_settings=LAGS,
                       paired_months=int(len(pd.read_csv(frozen / "monthly_returns.csv")) // 2),
                       input_hashes=original_hashes, output_hashes=hashes(native_output, OUTPUTS),
                       verification={"status": "passed", "audit_tolerance": 1e-8, "recovery": "matched"})

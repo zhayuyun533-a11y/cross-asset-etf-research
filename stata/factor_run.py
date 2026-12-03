@@ -122,7 +122,7 @@ def run_factor_verification(input_directory,output_directory,*,stata=None):
         if not runtime.StataVersion.iloc[0].replace('.','').isdigit() or runtime.OS.iloc[0] not in ('MacOSX','Mac OS X','Windows','Unix','Linux'):
             raise ValueError('Unexpected factor runtime version or OS.')
         public={key:meta[key] for key in ('input_kind','currency','initial_capital','fee_bp','proxy_status')}
-        public.update(schema_version=1,software_version='0.5.0',engine='native-Stata-factor-check',
+        public.update(schema_version=1,software_version='0.5.1',engine='native-Stata-factor-check',
             stata_version=runtime.StataVersion.iloc[0],input_hashes=original_hashes,output_hashes=hashes(native_output,OUTPUTS),
             included_months=int(pd.to_numeric(panel.IncludeInRegression).sum()) if len(panel) else 0,
             min_model_months=36,lag_settings={'primary':6,'sensitivity':[3,12]},
