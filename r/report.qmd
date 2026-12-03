@@ -91,7 +91,9 @@ money <- function(x) ifelse(is.na(x),"—",paste0("$",formatC(x,format="f",digit
 esc <- function(x) {
   x <- as.character(x); x[is.na(x)] <- "—"
   x <- gsub("&","&amp;",x,fixed=TRUE); x <- gsub("<","&lt;",x,fixed=TRUE)
-  x <- gsub(">","&gt;",x,fixed=TRUE); gsub('"',"&quot;",x,fixed=TRUE)
+  x <- gsub(">","&gt;",x,fixed=TRUE); x <- gsub('"',"&quot;",x,fixed=TRUE)
+  # Pandoc also parses dollar math inside generated HTML; keep currency literal.
+  gsub("$","&#36;",x,fixed=TRUE)
 }
 html_table <- function(x,caption=NULL,max_rows=Inf) {
   if(!nrow(x)) {cat('<p class="empty-note">本次区间没有符合条件的记录。</p>');return(invisible(NULL))}
@@ -240,21 +242,21 @@ if(has_stata) {
 ```{r}
 #| results: asis
 cat('<div class="study-band"><span>',kind_label,'</span><span>',period,
-    '</span><span>美元计价 · 初始资金 ',money(capital),'</span><span>双边每笔费率 ',fee,' bp</span></div>',sep="")
+    '</span><span>美元计价 · 初始资金 ',esc(money(capital)),'</span><span>双边每笔费率 ',fee,' bp</span></div>',sep="")
 if(!historical) cat('<div class="study-note">这是用于检验规则和运行流程的合成价格演示，结果不代表真实 ETF 的历史表现。</div>')
 cat('<p class="lead">对同一组 ETF 比较两条月度配置规则：<strong>E</strong> 始终保持等权，<strong>M</strong> 仅保留过去 12 个月收益严格为正的 ETF，其余份额留作现金。两者使用同一冻结价格快照、相同的交易日期和费用规则。</p>')
 cat('<div class="metric-grid">')
 for(strategy in c("E","M")) {
   s <- summary[summary$Strategy==strategy,,drop=FALSE]
   cat('<div class="metric-card ',tolower(strategy),'"><div class="metric-name">',strategy,
-      if(strategy=="E") ' · 等权配置' else ' · 动量过滤','</div><div class="metric-value">',money(s$FinalValue),
+      if(strategy=="E") ' · 等权配置' else ' · 动量过滤','</div><div class="metric-value">',esc(money(s$FinalValue)),
       '</div><div class="metric-description">期末资产 · 累计 ',pct(s$TotalReturn),'</div>',
       '<div class="metric-pair"><span>年化收益 <b>',pct(s$CAGR),'</b></span><span>最大回撤 <b>',pct(s$MaxDrawdown),'</b></span></div></div>',sep="")
 }
 cat('</div>')
 winner <- if(abs(m$FinalValue-e$FinalValue)<.005) "两策略期末资产基本相同" else
   paste0(if(m$FinalValue>e$FinalValue) "M" else "E"," 的期末资产较高，差额为 ",money(abs(m$FinalValue-e$FinalValue)))
-cat('<p class="finding">',winner,'。M 相对 E 的累计收益差为 ',ppt(m$TotalReturn-e$TotalReturn),
+cat('<p class="finding">',esc(winner),'。M 相对 E 的累计收益差为 ',ppt(m$TotalReturn-e$TotalReturn),
     '；最大回撤差为 ',ppt(m$MaxDrawdown-e$MaxDrawdown),
     '（正值表示 M 回撤较浅）。完整路径与不同入场时点结果见下文。</p>',sep="")
 ```

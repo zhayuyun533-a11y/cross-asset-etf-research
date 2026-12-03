@@ -334,6 +334,65 @@ def test_export_rejects_tables_changed_during_copy_atomically(tmp_path, monkeypa
 
 
 @pytest.mark.native_r
+def test_report_currency_survives_quarto_without_becoming_math(tmp_path):
+    """Currency in generated HTML must not swallow table tags as dollar math."""
+    import os
+    import re
+    import shutil
+    import subprocess
+    from html.parser import HTMLParser
+
+    rscript = os.environ.get('ETF_RSCRIPT') or shutil.which('Rscript')
+    quarto = os.environ.get('ETF_QUARTO') or shutil.which('quarto')
+    if not rscript or not quarto:
+        pytest.skip('Native R and Quarto are optional for Python users')
+    root = MODULE_PATH.parents[1]
+    chunks = re.findall(r'```\{r\}\n(.*?)\n```', (root/'r/report.qmd').read_text(), re.S)
+    setup = next(chunk for chunk in chunks if '#| label: setup\n' in chunk)
+    overview = next(chunk for chunk in chunks if 'class="study-band"' in chunk)
+    parameters = {'run_dir': str(root/'docs/reports/data'), 'stata_dir': None, 'exposure_dir': None}
+    prefix = 'params <- jsonlite::fromJSON('+json.dumps(json.dumps(parameters))+',simplifyVector=FALSE)\n'
+    fixture = tmp_path/'currency.qmd'
+    fixture.write_text('---\nformat:\n  html:\n    theme: none\nexecute:\n  echo: false\n---\n\n'
+                       '```{r}\n'+prefix+setup+'\n```\n\n```{r}\n'+overview+'\n```\n\n'
+                       '```{r}\n#| results: asis\n'
+                       'html_table(data.frame(Component=c("REIT M","fee E"),Amount=money(c(1576,-101))))\n```\n')
+    environment = dict(os.environ, QUARTO_R=str(Path(rscript).resolve().parent))
+    result = subprocess.run([quarto, 'render', str(fixture), '--to', 'html'], cwd=tmp_path,
+                            env=environment, capture_output=True, text=True, timeout=90)
+    assert result.returncode == 0, result.stderr
+
+    class CurrencyHTML(HTMLParser):
+        def __init__(self):
+            super().__init__()
+            self.cells = []
+            self.cell = None
+            self.math = []
+
+        def handle_starttag(self, tag, attrs):
+            if tag == 'td':
+                self.cell = ''
+            if 'math' in dict(attrs).get('class', '').split():
+                self.math.append(tag)
+
+        def handle_data(self, data):
+            if self.cell is not None:
+                self.cell += data
+
+        def handle_endtag(self, tag):
+            if tag == 'td' and self.cell is not None:
+                self.cells.append(self.cell.strip())
+                self.cell = None
+
+    rendered = (tmp_path/'currency.html').read_text()
+    parser = CurrencyHTML()
+    parser.feed(rendered)
+    assert parser.math == [], 'Currency became a math node containing adjacent HTML'
+    assert parser.cells == ['REIT M', '$1,576', 'fee E', '$-101']
+    assert re.search(r'class="metric-value">\s*\$[\d,]+\s*</div>', rendered)
+
+
+@pytest.mark.native_r
 @pytest.mark.parametrize('target', [None,'legacy_public_manifest','summary.csv','manifest.json','stata_audit.csv','stata_manifest.json',
                                    'exposure_monthly.csv','exposure_manifest.json'])
 def test_report_receipt_rejects_inputs_changed_after_loading(tmp_path, target):
