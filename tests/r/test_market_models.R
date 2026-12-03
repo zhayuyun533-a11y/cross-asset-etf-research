@@ -52,6 +52,27 @@ stopifnot(all(market_models_r(constant)$factor_coefficients$Status[market_models
 singular <- panel
 singular$GoldReturn <- singular$StockReturn
 stopifnot(all(market_models_r(singular)$factor_coefficients$Status=="rank_deficient"))
+# Full-rank proxies can make X'X numerically singular. Their model must remain
+# reportable (or carry an explicit status), rather than abort the whole appendix.
+nearly_singular <- panel
+nearly_singular$GoldReturn <- nearly_singular$StockReturn+1e-9*cos(i*.39)
+near_X <- cbind(1,as.matrix(nearly_singular[-1,c("StockReturn","BondReturn","GoldReturn")]))
+stopifnot(qr(near_X,tol=1e-10)$rank==4L)
+near_models <- market_models_r(nearly_singular)
+stopifnot(nrow(near_models$factor_coefficients)==36,
+  all(near_models$factor_coefficients$Status %in% c("ok","non_estimable")))
+for(model in c("E","M","Difference")) {
+  rows <- near_models$factor_coefficients[near_models$factor_coefficients$Model==model,]
+  if(all(rows$Status=="ok")) {
+    stopifnot(all(is.finite(as.matrix(rows[c("Estimate","SE","Lower95","Upper95","PValue")]))))
+    fit_rows <- rows[rows$Lag==6L,]
+    near_y <- if(model=="Difference") nearly_singular$Difference[-1] else nearly_singular[[paste0(model,"Return")]][-1]
+    # An independent SVD gives fitted values without squaring the condition number.
+    decomposition <- svd(near_X)
+    reference <- decomposition$u%*%crossprod(decomposition$u,near_y)
+    near(near_X%*%fit_rows$Estimate,reference,tolerance=1e-7)
+  } else stopifnot(all(is.na(rows$Estimate)),all(is.na(rows$SE)))
+}
 fails(market_models_r(panel[-10,]),"consecutive|contiguous")
 fails(market_models_r(rbind(panel,panel[1,])),"duplicate|sorted")
 bad <- panel; bad$BondReturn[5] <- NA
