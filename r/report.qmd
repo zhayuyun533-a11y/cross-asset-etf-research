@@ -27,11 +27,48 @@ params:
 ```{r}
 #| label: setup
 #| include: false
-stopifnot(requireNamespace("jsonlite",quietly=TRUE),requireNamespace("ggplot2",quietly=TRUE))
+stopifnot(requireNamespace("jsonlite",quietly=TRUE),requireNamespace("ggplot2",quietly=TRUE),
+          requireNamespace("digest",quietly=TRUE))
 library(ggplot2)
 run_dir <- normalizePath(params$run_dir,mustWork=TRUE)
 manifest_path <- file.path(run_dir,"public_manifest.json")
 if(!file.exists(manifest_path)) manifest_path <- file.path(run_dir,"manifest.json")
+# Capture approved inputs before any tables or appendix metadata are loaded.
+# Missing optional files are included so additions during rendering also fail.
+report_table_files <- paste0(c("summary","portfolio_daily","monthly_returns","annual_returns","rolling_windows",
+  "rolling_comparison","rolling_outcomes","rolling_tradeoffs","drawdown_episodes","recovery",
+  "allocation_summary","allocation_weights","target_allocations","trade_statistics","etf_annual_returns",
+  "etf_max_drawdown","etf_correlations","etf_selection_rates","fee_tables","signals","trade_summary"),".csv")
+report_input_hashes <- function(files,directory) {
+  setNames(lapply(files,function(filename) {
+    path <- file.path(directory,filename)
+    if(file.exists(path)) digest::digest(file=path,algo="sha256") else NA_character_
+  }),files)
+}
+report_appendix_snapshot <- function(kind,files) {
+  directory <- params[[paste0(kind,"_dir")]]
+  metadata_file <- paste0(kind,"_manifest.json")
+  if(is.null(directory)) {
+    candidate <- file.path(run_dir,kind)
+    if(file.exists(file.path(candidate,metadata_file))) directory <- candidate
+  }
+  if(is.null(directory)) return(NULL)
+  if(!is.character(directory) || length(directory)!=1L || is.na(directory) || !nzchar(directory) || !dir.exists(directory))
+    stop(paste(kind,"appendix needs one existing output directory"),call.=FALSE)
+  directory <- normalizePath(directory,mustWork=TRUE)
+  list(directory=directory,hashes=report_input_hashes(c(metadata_file,files),directory))
+}
+capture_report_inputs <- function() {
+  list(inputs=report_input_hashes(c("manifest.json","public_manifest.json",report_table_files),run_dir),
+    appendices=list(
+      stata=report_appendix_snapshot("stata",c("stata_audit.csv","stata_recovery.csv","stata_monthly_pairs.csv",
+        "stata_inference.csv","stata_subperiods.csv","stata_runtime.csv")),
+      exposure=report_appendix_snapshot("exposure",paste0(c("asset_map","exposure_monthly","attribution_monthly",
+        "attribution_summary","market_factors","market_panel","market_regimes","factor_coefficients",
+        "factor_diagnostics","macro_monthly","economic_regimes"),".csv"))))
+}
+report_source_snapshot <- capture_report_inputs()
+receipt_manifest <- jsonlite::fromJSON(manifest_path,simplifyVector=FALSE)
 manifest <- jsonlite::fromJSON(manifest_path,simplifyVector=TRUE)
 read_table <- function(name) {
   path <- file.path(run_dir,paste0(name,".csv"))
@@ -135,7 +172,7 @@ if(has_stata) {
       if(!identical(tolower(expected),actual)) fail_stata(paste(label,"SHA-256 mismatch:",filename))
     }
   }
-  check_hashes(stata_input_files,run_dir,stata_manifest$input_hashes,"research input")
+  check_hashes(c(stata_input_files,"manifest.json"),run_dir,stata_manifest$input_hashes,"research input")
   check_hashes(stata_files,stata_dir,stata_manifest$output_hashes,"Stata output")
   schemas <- list(
     stata_audit=c("Strategy","N","InitialCapital","TotalReturn","CAGR","Volatility","MaxDrawdown","FinalValue","TotalCost"),
@@ -690,6 +727,44 @@ if(has_stata) {
   cat('</div></div><p class="small-note">Stata 收益差与区间使用小数；例如 0.001 表示每月 0.1 个百分点。',
       '仅包含衍生研究表、固定统计设定与校验指纹，不包含许可信息、原始运行日志或私人文件路径。</p>')
 }
+```
+
+```{r}
+#| label: report-source-receipt
+#| results: asis
+# This machine-readable receipt contains only approved settings and fingerprints.
+# It binds the rendered page to the exact frozen inputs and optional appendices.
+if(!identical(report_source_snapshot,capture_report_inputs()))
+  stop("Report inputs changed during rendering; rerender from an unchanged research run.",call.=FALSE)
+receipt_settings <- c("schema_version","software_version","engine","input_kind","currency","tickers",
+  "requested_start","requested_end","first_close","last_close","initial_capital","fee_bp",
+  "fee_scenarios_bp","cash_interest","lookback_months","momentum_threshold","price_sha256")
+receipt_files <- sort(report_table_files[!vapply(report_source_snapshot$inputs[report_table_files],is.na,logical(1))])
+receipt <- list(schema_version=1L,
+  manifest_sha256=report_source_snapshot$inputs[["manifest.json"]],
+  settings=receipt_manifest[intersect(receipt_settings,names(receipt_manifest))],
+  table_hashes=report_source_snapshot$inputs[receipt_files],
+  appendices=setNames(list(),character()))
+receipt_appendix <- function(kind,directory,metadata,files) {
+  input_files <- c("portfolio_daily.csv","monthly_returns.csv","summary.csv","recovery.csv","manifest.json")
+  actual_inputs <- report_source_snapshot$inputs[input_files]
+  for(filename in input_files) {
+    expected <- metadata$input_hashes[[filename]]
+    if(!is.character(expected) || length(expected)!=1L || is.na(expected) ||
+       !identical(tolower(expected),actual_inputs[[filename]]))
+      stop(paste(kind,"appendix input fingerprint does not match:",filename),call.=FALSE)
+  }
+  appendix_hashes <- report_source_snapshot$appendices[[kind]]$hashes
+  list(manifest_sha256=appendix_hashes[[paste0(kind,"_manifest.json")]],
+       input_hashes=actual_inputs,table_hashes=appendix_hashes[files])
+}
+if(has_stata)
+  receipt$appendices$stata <- receipt_appendix("stata",stata_dir,stata_manifest,stata_files)
+if(has_exposure)
+  receipt$appendices$exposure <- receipt_appendix("exposure",exposure_dir,exposure_manifest,exposure_files)
+receipt_json <- jsonlite::toJSON(receipt,auto_unbox=TRUE,null="null",digits=NA)
+receipt_json <- gsub("<","\\u003c",receipt_json,fixed=TRUE)
+cat('<script id="etf-report-source-receipt" type="application/json">',receipt_json,'</script>',sep="")
 ```
 
 <div class="report-footer">跨资产 ETF 策略研究 · E / M · 原生 R 与 Quarto · 历史比较不保证未来表现</div>

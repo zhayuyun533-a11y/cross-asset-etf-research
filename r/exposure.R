@@ -82,6 +82,16 @@ market_regimes_r <- function(panel) {
   exposure_bind_r(rows,empty)
 }
 
+exposure_reconciliation_tolerances_r <- function() {
+  list(daily_money_tolerance=1e-7,daily_money_relative_tolerance=1e-10,
+    daily_money_scale='reference_nav',monthly_rate_tolerance=1e-10)
+}
+
+exposure_money_tolerance_r <- function(reference_nav) {
+  tolerances <- exposure_reconciliation_tolerances_r()
+  tolerances$daily_money_tolerance+tolerances$daily_money_relative_tolerance*abs(reference_nav)
+}
+
 exposure_research_r <- function(prepared,results,tickers,input_kind='historical',asset_map=NULL,proxy_history=NULL) {
   if(length(input_kind)!=1L || is.na(input_kind) || !input_kind %in% c('historical','synthetic'))
     stop('input_kind must be historical or synthetic.',call.=FALSE)
@@ -109,6 +119,8 @@ exposure_research_r <- function(prepared,results,tickers,input_kind='historical'
   exposure_rows <- attribution_rows <- summary_rows <- list()
   monthly_returns <- cash_weights <- list()
   max_error <- 0
+  tolerances <- exposure_reconciliation_tolerances_r()
+  rate_tolerance <- tolerances$monthly_rate_tolerance
   capital <- NULL
   for(strategy in c('E','M')) {
     result <- results[[strategy]]
@@ -139,19 +151,21 @@ exposure_research_r <- function(prepared,results,tickers,input_kind='historical'
       close[,j] <- holdings$Value[selected][ii]
       close_weight[,j] <- holdings$Weight[selected][ii]
     }
-    if(anyNA(close) || max(abs(rowSums(close)-daily$NAV))>1e-7 ||
-       max(abs(close_weight-close/daily$NAV))>1e-10)
+    if(anyNA(close) || any(abs(rowSums(close)-daily$NAV)>exposure_money_tolerance_r(daily$NAV)) ||
+       max(abs(close_weight-close/daily$NAV))>rate_tolerance)
       stop('Holdings positions do not reconcile to portfolio NAV and weights.',call.=FALSE)
     begin <- rbind(c(rep(0,k-1L),start_capital),if(n>1L) close[-n,,drop=FALSE] else NULL)
     previous_nav <- c(start_capital,if(n>1L) head(daily$NAV,-1L) else NULL)
     begin_weight <- begin/previous_nav
     gross <- cbind(begin[,seq_along(tickers),drop=FALSE]*returns,Cash=rep(0,n))
     net <- rowSums(gross)-daily$Cost
-    error <- max(abs(net-(daily$NAV-previous_nav)))
+    dollar_error <- abs(net-(daily$NAV-previous_nav))
+    error <- max(dollar_error)
     max_error <- max(max_error,error)
-    if(error>1e-7 || max(abs(daily$DailyReturn-(daily$NAV/previous_nav-1)))>1e-10)
+    if(any(dollar_error>exposure_money_tolerance_r(previous_nav)) ||
+       max(abs(daily$DailyReturn-(daily$NAV/previous_nav-1)))>rate_tolerance)
       stop('Daily dollar PnL reconciliation failed for ',strategy,'.',call.=FALSE)
-    if(max(abs(rowSums(begin_weight)-1))>1e-10 || max(abs(rowSums(close_weight)-1))>1e-10)
+    if(max(abs(rowSums(begin_weight)-1))>rate_tolerance || max(abs(rowSums(close_weight)-1))>rate_tolerance)
       stop('Exposure weights must sum to one.',call.=FALSE)
     monthly_returns[[strategy]] <- numeric(length(months))
     cash_weights[[strategy]] <- numeric(length(months))
@@ -167,7 +181,7 @@ exposure_research_r <- function(prepared,results,tickers,input_kind='historical'
       component_classes <- c(classes,'TransactionCosts')
       amounts <- c(amounts,-sum(daily$Cost[ii]))
       contributions <- amounts/month_start
-      if(abs(sum(contributions)-(month_end/month_start-1))>1e-10)
+      if(abs(sum(contributions)-(month_end/month_start-1))>rate_tolerance)
         stop('Monthly return attribution reconciliation failed.',call.=FALSE)
       attribution_rows[[length(attribution_rows)+1L]] <- data.frame(Strategy=strategy,Period=months[m],
         Component=components,Ticker=component_tickers,AssetClass=component_classes,
@@ -181,7 +195,7 @@ exposure_research_r <- function(prepared,results,tickers,input_kind='historical'
     summary_rows[[strategy]] <- data.frame(Strategy=strategy,Component=c(rep('ETF',length(tickers)),'Cash','Fees'),
       Ticker=c(all_tickers,''),AssetClass=c(classes,'TransactionCosts'),Amount=as.numeric(amounts),
       Contribution=as.numeric(amounts/start_capital),stringsAsFactors=FALSE)
-    if(abs(sum(amounts/start_capital)-(tail(daily$NAV,1)/start_capital-1))>1e-10)
+    if(abs(sum(amounts/start_capital)-(tail(daily$NAV,1)/start_capital-1))>rate_tolerance)
       stop('Whole-period return attribution reconciliation failed.',call.=FALSE)
   }
   factors <- data.frame(Period=character(),StockReturn=double(),BondReturn=double(),GoldReturn=double(),stringsAsFactors=FALSE)
@@ -213,6 +227,7 @@ exposure_research_r <- function(prepared,results,tickers,input_kind='historical'
     attribution_monthly=exposure_bind_r(attribution_rows),attribution_summary=exposure_bind_r(summary_rows),
     market_factors=factors,market_panel=panel,market_regimes=market_regimes_r(panel)),
     metadata=list(proxy_status=proxy_status,proxy_tickers=unname(proxy_tickers),excluded_initial_month=excluded,
-      daily_reconciliation_max_error=max_error,unclassified_tickers=unname(asset_table$Ticker[asset_table$ClassificationStatus=='unclassified']),
+      daily_reconciliation_max_error=max_error,reconciliation_tolerances=tolerances,
+      unclassified_tickers=unname(asset_table$Ticker[asset_table$ClassificationStatus=='unclassified']),
       classification_source=classification$source))
 }

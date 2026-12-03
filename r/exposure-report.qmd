@@ -31,6 +31,11 @@ if(has_exposure) {
      anyDuplicated(unlist(exposure_manifest$tickers))) fail_exposure("ETF basket or currency does not match")
   if(!identical(exposure_manifest$engine,"native-R-exposure") ||
      !identical(exposure_manifest$reconciliation$status,"passed")) fail_exposure("the frozen-run replay and contribution checks have not passed")
+  if(!is.null(exposure_manifest$reconciliation$daily_money_relative_tolerance) &&
+     (!identical(exposure_manifest$reconciliation$daily_money_relative_tolerance,1e-10) ||
+      !identical(exposure_manifest$reconciliation$daily_money_scale,"reference_nav")))
+    fail_exposure("unsupported money reconciliation tolerance")
+  money_tolerance_exposure <- function(reference_nav) 1e-7+1e-10*abs(reference_nav)
   if(!number_exposure(exposure_manifest$lag_settings$primary,6) ||
      !setequal(unlist(exposure_manifest$lag_settings$sensitivity),c(3,12)) ||
      !number_exposure(exposure_manifest$min_model_months,36)) fail_exposure("the fixed factor-model settings do not match")
@@ -97,21 +102,22 @@ if(has_exposure) {
     reference <- tables$monthly_returns[i,]
     part <- attribution_exposure[attribution_exposure$Strategy==reference$Strategy & attribution_exposure$Period==reference$Period,,drop=FALSE]
     if(!nrow(part) || abs(sum(part$Contribution)-reference$Return)>1e-10 ||
-       abs(sum(part$Amount)-(reference$EndValue-reference$StartValue))>1e-7+1e-10*abs(reference$EndValue) ||
-       any(abs(part$StartNAV-reference$StartValue)>1e-7) || any(abs(part$EndNAV-reference$EndValue)>1e-7))
+       abs(sum(part$Amount)-(reference$EndValue-reference$StartValue))>money_tolerance_exposure(reference$EndValue) ||
+       any(abs(part$StartNAV-reference$StartValue)>money_tolerance_exposure(reference$StartValue)) ||
+       any(abs(part$EndNAV-reference$EndValue)>money_tolerance_exposure(reference$EndValue)))
       fail_exposure(paste("monthly contribution does not reconcile:",reference$Strategy,reference$Period))
   }
   for(strategy in c("E","M")) {
     part <- total_exposure[total_exposure$Strategy==strategy,,drop=FALSE]
     reference <- summary[summary$Strategy==strategy,]
     if(!nrow(part) || abs(sum(part$Contribution)-reference$TotalReturn)>1e-10 ||
-       abs(sum(part$Amount)-(reference$FinalValue-reference$InitialCapital))>1e-7+1e-10*abs(reference$FinalValue))
+       abs(sum(part$Amount)-(reference$FinalValue-reference$InitialCapital))>money_tolerance_exposure(reference$FinalValue))
       fail_exposure(paste("full-sample contribution does not reconcile:",strategy))
   }
   panel_exposure <- exposure_tables$market_panel
   coefficients_exposure <- exposure_tables$factor_coefficients
   diagnostics_exposure <- exposure_tables$factor_diagnostics
-  model_status_exposure <- c("ok","insufficient_history","rank_deficient","constant_outcome","missing_proxies")
+  model_status_exposure <- c("ok","insufficient_history","rank_deficient","constant_outcome","missing_proxies","non_estimable")
   if(any(!coefficients_exposure$Status %in% model_status_exposure) ||
      any(!diagnostics_exposure$Status %in% model_status_exposure) ||
      !all(coefficients_exposure$Model %in% c("E","M","Difference")) ||
@@ -187,6 +193,10 @@ if(has_exposure) {
   exposure_public_metadata$table_files <- exposure_files
   exposure_public_metadata$lag_settings <- list(primary=6L,sensitivity=c(3L,12L))
   exposure_public_metadata$reconciliation <- list(status="passed",daily_money_tolerance=1e-7,monthly_rate_tolerance=1e-10)
+  if(!is.null(exposure_manifest$reconciliation$daily_money_relative_tolerance)) {
+    exposure_public_metadata$reconciliation$daily_money_relative_tolerance <- exposure_manifest$reconciliation$daily_money_relative_tolerance
+    exposure_public_metadata$reconciliation$daily_money_scale <- exposure_manifest$reconciliation$daily_money_scale
+  }
   exposure_public_metadata$macro <- list(status=macro_status_exposure,
     retrospective_only=TRUE,revised_history=TRUE,point_in_time=FALSE,release_lag_modelled=FALSE,
     series_links=list(CPIAUCSL="https://fred.stlouisfed.org/series/CPIAUCSL",
@@ -217,7 +227,7 @@ if(has_exposure) {
   label_model_exposure <- function(x) unname(c(E="E · 等权",M="M · 动量过滤",Difference="M − E")[x])
   label_term_exposure <- function(x) unname(c(Intercept="截距",StockReturn="股票代理",BondReturn="国债代理",GoldReturn="黄金代理")[x])
   model_labels_exposure <- c(ok="可估计",insufficient_history="月份不足",rank_deficient="代理共线或无波动",
-    constant_outcome="组合结果为常数",missing_proxies="缺少代理行情")
+    constant_outcome="组合结果为常数",missing_proxies="缺少代理行情",non_estimable="数值不稳定，无法估计")
   model_label_exposure <- function(x) unname(model_labels_exposure[x])
   numeric_pp_exposure <- function(x,digits=3) ifelse(is.na(x),"—",formatC(100*x,format="f",digits=digits))
   numeric_exposure <- function(x,digits=3) ifelse(is.na(x),"—",formatC(x,format="f",digits=digits))

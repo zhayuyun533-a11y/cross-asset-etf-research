@@ -22,7 +22,8 @@ options(etf.r.directory = .etf_r_directory)
 etf_require_packages <- function(packages) {
   missing <- packages[!vapply(packages, requireNamespace, logical(1), quietly = TRUE)]
   if (length(missing)) {
-    stop(paste("Install the R dependencies with r/setup.R. Missing", paste(missing, collapse = ", ")), call. = FALSE)
+    setup <- encodeString(file.path(.etf_r_directory, "setup.R"), quote = '"')
+    stop(paste0("Install the R dependencies with source(", setup, "). Missing ", paste(missing, collapse = ", ")), call. = FALSE)
   }
 }
 
@@ -69,6 +70,56 @@ etf_load_modules <- function() {
   }
 }
 
+etf_provenance_source <- function(provenance, tickers, input_kind) {
+  source <- provenance$source
+  if (is.null(source)) source <- list(provider = "User-supplied adjusted-close CSV")
+  if (!is.list(source)) stop("Price provenance source must be an object.", call. = FALSE)
+  # These are the same Yahoo U.S. exchange codes accepted by market_data.R.
+  allowed <- list(currency = "USD", exchange = c("ASE", "BTS", "NAS", "NGM", "NCM", "NMS", "NYQ", "PCX"), instrument_type = "ETF")
+  aliases <- list(currency = "currency", exchange = c("exchange", "exchangeName"), instrument_type = c("instrument_type", "instrumentType"))
+  check <- function(record, label) {
+    if (!is.list(record)) stop(paste(label, "metadata must be an object."), call. = FALSE)
+    complete <- vapply(names(allowed), function(field) {
+      present <- FALSE
+      for (name in aliases[[field]]) {
+        value <- record[[name]]
+        if (is.null(value) || identical(value, "")) next
+        requirement <- switch(field, currency = "USD", exchange = "a supported U.S.-listed exchange", instrument_type = "ETF")
+        if (!is.character(value) || length(value) != 1L || is.na(value) || !toupper(trimws(value)) %in% allowed[[field]])
+          stop(paste0(label, ": ", name, " must be ", requirement, "."), call. = FALSE)
+        present <- TRUE
+      }
+      present
+    }, logical(1))
+    all(complete)
+  }
+  check(source, "Price provenance source")
+  # Scope claims can also appear at the provenance root, applying to the whole CSV.
+  if (!is.null(provenance)) check(provenance, "Price provenance")
+  verified <- setNames(rep(FALSE, length(tickers)), tickers)
+  for (record in provenance$raw_files) {
+    if (!is.list(record)) stop("Price provenance raw_files entries must be objects.", call. = FALSE)
+    ticker <- record[["ticker"]]
+    if (is.null(ticker)) next
+    if (!is.character(ticker) || length(ticker) != 1L || is.na(ticker))
+      stop("Price provenance raw_files ticker must be a single ETF symbol.", call. = FALSE)
+    ticker <- toupper(trimws(ticker))
+    if (!grepl("^[A-Z][A-Z0-9.-]{0,19}$", ticker))
+      stop("Price provenance raw_files ticker must be a valid ETF symbol.", call. = FALSE)
+    if (ticker %in% tickers) {
+      complete <- check(record, paste("Price provenance", ticker))
+      verified[[ticker]] <- verified[[ticker]] || complete
+    }
+  }
+  if (input_kind == "historical" && !all(verified)) {
+    if (!is.null(source$verification)) source$declared_verification <- source$verification
+    source$verification <- paste0("Unverified: ETF, USD and U.S.-listed exchange metadata is incomplete for ", paste(names(verified)[!verified], collapse = ", "), ". Source documentation is still required.")
+  } else if (input_kind == "historical" && is.null(source$verification)) {
+    source$verification <- "ETF, USD and U.S.-listed exchange scope checked against supplied per-ticker metadata."
+  }
+  source
+}
+
 etf_write_research <- function(prepared, output, tickers, start, end, input_kind,
                                capital, fee_bp, prices_path, provenance_path = NULL) {
   output <- path.expand(output)
@@ -88,6 +139,7 @@ etf_write_research <- function(prepared, output, tickers, start, end, input_kind
     if (!identical(provenance$input_kind, input_kind)) stop("Price provenance conflicts with input kind.", call. = FALSE)
     if (!all(tickers %in% unlist(provenance$requested$tickers))) stop("Price provenance does not cover selected ETFs.", call. = FALSE)
   }
+  source <- etf_provenance_source(provenance, tickers, input_kind)
 
   results <- lapply(prepared$targets, function(weights) run_backtest_r(prepared$prices, weights, capital, fee_bp))
   tables <- analyze_research_r(prepared, results, tickers, start, end, fee_bp, c(36L, 60L), capital)
@@ -117,14 +169,14 @@ etf_write_research <- function(prepared, output, tickers, start, end, input_kind
   if (!file.copy(prices_path, file.path(stage, "_inputs/prices.csv"))) stop("Could not retain the frozen input.", call. = FALSE)
   if (!is.null(provenance_path)) file.copy(provenance_path, file.path(stage, "_inputs/provenance.json"))
   manifest <- list(
-    schema_version = 1, software_version = "0.5.0", engine = "native-R", input_kind = input_kind,
+    schema_version = 1, software_version = "0.5.1", engine = "native-R", input_kind = input_kind,
     currency = "USD", tickers = unname(as.list(tickers)), requested_start = start, requested_end = end,
     first_close = as.character(min(prepared$prices$Date)), last_close = as.character(max(prepared$prices$Date)),
     initial_capital = capital, fee_bp = fee_bp, fee_scenarios_bp = rates,
     cash_interest = 0, lookback_months = 12, momentum_threshold = 0,
     price_sha256 = fingerprint,
     inputs = list(prices = "_inputs/prices.csv", provenance = if (is.null(provenance_path)) NULL else "_inputs/provenance.json"),
-    source = if (is.null(provenance)) list(provider = "User-supplied adjusted-close CSV", verification = "Source details require the accompanying source record") else provenance$source,
+    source = source,
     retrieved_at = if (is.null(provenance)) NULL else provenance$retrieved_at,
     calendar = if (input_kind == "historical") jsonlite::fromJSON(file.path(.etf_r_directory, "data/calendar-source.json"), simplifyVector = FALSE) else list(name = "synthetic weekdays"),
     rules = list(signal = "Previous month-end adjusted close vs 12 months earlier; strictly positive retains 1/N.",
@@ -216,7 +268,8 @@ etf_main <- function(arguments = commandArgs(TRUE)) {
     return(invisible(NULL))
   }
   if (command == "download") {
-    download_data_r(etf_option(options, "tickers"), etf_option(options, "start"), etf_option(options, "end"), output)
+    download_data_r(etf_option(options, "tickers"), etf_option(options, "start"), etf_option(options, "end"), output,
+      calendar_path = file.path(.etf_r_directory, "data/us_sessions.csv"))
     return(invisible(NULL))
   }
   capital <- etf_number(etf_option(options, "initial-capital", "10000"), "Initial capital", .Machine$double.eps)
@@ -240,7 +293,8 @@ etf_main <- function(arguments = commandArgs(TRUE)) {
     provenance <- options$provenance
   }
   if (!kind %in% c("historical", "synthetic")) stop("Input kind must be historical or synthetic.", call. = FALSE)
-  prepared <- prepare_comparison_r(prices, tickers, start, end, verify_us_calendar = kind == "historical")
+  prepared <- prepare_comparison_r(prices, tickers, start, end, verify_us_calendar = kind == "historical",
+    calendar_path = file.path(.etf_r_directory, "data/us_sessions.csv"))
   etf_write_research(prepared, output, tickers, start, end, kind, capital, fee, prices, provenance)
 }
 
