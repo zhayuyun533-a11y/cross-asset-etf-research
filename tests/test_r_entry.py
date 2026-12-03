@@ -10,7 +10,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 RSCRIPT = os.environ.get("ETF_RSCRIPT") or shutil.which("Rscript")
-pytestmark = pytest.mark.skipif(not RSCRIPT, reason="Native R runtime is optional for Python users")
+pytestmark = [pytest.mark.native_r, pytest.mark.skipif(not RSCRIPT, reason="Native R runtime is optional for Python users")]
 
 
 def invoke(*arguments):

@@ -58,6 +58,7 @@ def test_factor_boundary_module_is_available():
     assert callable(runner().run_factor_verification)
 
 
+@pytest.mark.native_r
 @pytest.mark.skipif(not STATA or not RSCRIPT,reason='Licensed Stata and native R are optional')
 @pytest.mark.parametrize('kind',['regular','short','constant','rank','missing'])
 def test_native_factors_match_independent_r_hac_and_statuses(tmp_path,kind):
@@ -82,6 +83,7 @@ def test_native_factors_match_independent_r_hac_and_statuses(tmp_path,kind):
         runner().run_factor_verification(source,output,stata=STATA)
 
 
+@pytest.mark.native_r
 @pytest.mark.skipif(not RSCRIPT,reason='Reference fixture needs R')
 def test_bad_fingerprint_never_starts_a_native_run(tmp_path):
     source=fixture(tmp_path)
@@ -91,6 +93,7 @@ def test_bad_fingerprint_never_starts_a_native_run(tmp_path):
     assert not (tmp_path/'invalid').exists()
 
 
+@pytest.mark.native_r
 @pytest.mark.skipif(not STATA or not RSCRIPT,reason='Licensed Stata and native R are optional')
 @pytest.mark.parametrize('fault',['calendar_gap','include_flag','paired_difference','reference_value'])
 def test_native_or_reference_failure_never_publishes(tmp_path,fault):
