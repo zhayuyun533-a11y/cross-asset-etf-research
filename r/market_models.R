@@ -27,44 +27,61 @@ market_models_r <- function(panel) {
   n <- nrow(data)
   k <- 4L
   X <- if(n) cbind(Intercept=1,as.matrix(data[c("StockReturn","BondReturn","GoldReturn")])) else matrix(numeric(),0,k)
+  decomposition <- if(n>=36L) qr(X,tol=1e-10) else NULL
   coefficient_rows <- diagnostic_rows <- list()
   for (model in models) {
     y <- if(model=="Difference") data$Difference else data[[paste0(model,"Return")]]
     status <- if(!nrow(panel)) "missing_proxies" else if(n<36L) "insufficient_history" else
-      if(qr(X,tol=1e-10)$rank<k) "rank_deficient" else
+      if(decomposition$rank<k) "rank_deficient" else
       if(max(y)-min(y)<=1e-12) "constant_outcome" else "ok"
+    if(status=="ok") {
+      # Use the same rank-revealing QR throughout. Squaring X's condition
+      # number in solve(X'X) can fail even when the selected QR is full rank.
+      fit <- tryCatch({
+        estimate <- as.numeric(qr.coef(decomposition,y))
+        residual <- as.numeric(qr.resid(decomposition,y))
+        inverse_r <- backsolve(qr.R(decomposition),diag(k))
+        influence <- matrix(NA_real_,n,k)
+        influence[,decomposition$pivot] <- (qr.Q(decomposition)*residual)%*%t(inverse_r)
+        if(any(!is.finite(c(estimate,residual,influence)))) NULL else
+          list(estimate=estimate,residual=residual,influence=influence)
+      },error=function(error) NULL)
+      if(is.null(fit)) status <- "non_estimable"
+    }
     for (lag in c(3L,6L,12L)) {
+      lag_status <- status
       estimate <- se <- low <- high <- pvalue <- rep(NA_real_,k)
       r2 <- adjusted_r2 <- residual_sd <- NA_real_
       if(status=="ok") {
-        fit <- lm.fit(X,y)
-        estimate <- as.numeric(fit$coefficients)
-        residual <- as.numeric(fit$residuals)
-        score <- X*residual
+        residual <- fit$residual
+        score <- fit$influence
         meat <- crossprod(score)
         for (distance in seq_len(lag)) {
           pair <- crossprod(score[(distance+1L):n,,drop=FALSE],score[seq_len(n-distance),,drop=FALSE])
           meat <- meat+(1-distance/(lag+1L))*(pair+t(pair))
         }
-        inverse <- solve(crossprod(X))
-        covariance <- inverse%*%meat%*%inverse*n/(n-k)
+        covariance <- meat*n/(n-k)
         variance <- diag(covariance)
-        if(any(!is.finite(variance)) || any(variance < -1e-14)) stop("Invalid HAC covariance; the proxy model cannot be reported.",call.=FALSE)
-        se <- sqrt(pmax(variance,0))
-        critical <- qt(.975,df=n-k)
-        low <- estimate-critical*se
-        high <- estimate+critical*se
-        pvalue <- ifelse(se>0,2*pt(-abs(estimate/se),df=n-k),NA_real_)
-        sse <- sum(residual^2)
-        tss <- sum((y-mean(y))^2)
-        r2 <- 1-sse/tss
-        adjusted_r2 <- 1-(1-r2)*(n-1)/(n-k)
-        residual_sd <- sqrt(sse/(n-k))
+        if(any(!is.finite(variance)) || any(variance < -1e-14)) {
+          lag_status <- "non_estimable"
+        } else {
+          estimate <- fit$estimate
+          se <- sqrt(pmax(variance,0))
+          critical <- qt(.975,df=n-k)
+          low <- estimate-critical*se
+          high <- estimate+critical*se
+          pvalue <- ifelse(se>0,2*pt(-abs(estimate/se),df=n-k),NA_real_)
+          sse <- sum(residual^2)
+          tss <- sum((y-mean(y))^2)
+          r2 <- 1-sse/tss
+          adjusted_r2 <- 1-(1-r2)*(n-1)/(n-k)
+          residual_sd <- sqrt(sse/(n-k))
+        }
       }
       coefficient_rows[[length(coefficient_rows)+1L]] <- data.frame(Model=model,Lag=lag,Primary=as.integer(lag==6L),
-        Term=terms,N=n,Estimate=estimate,SE=se,Lower95=low,Upper95=high,PValue=pvalue,Status=status,stringsAsFactors=FALSE)
+        Term=terms,N=n,Estimate=estimate,SE=se,Lower95=low,Upper95=high,PValue=pvalue,Status=lag_status,stringsAsFactors=FALSE)
       diagnostic_rows[[length(diagnostic_rows)+1L]] <- data.frame(Model=model,Lag=lag,Primary=as.integer(lag==6L),
-        N=n,K=k,R2=r2,AdjustedR2=adjusted_r2,ResidualSD=residual_sd,Status=status,stringsAsFactors=FALSE)
+        N=n,K=k,R2=r2,AdjustedR2=adjusted_r2,ResidualSD=residual_sd,Status=lag_status,stringsAsFactors=FALSE)
     }
   }
   list(factor_coefficients=do.call(rbind,coefficient_rows),factor_diagnostics=do.call(rbind,diagnostic_rows))

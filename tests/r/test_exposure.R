@@ -140,5 +140,15 @@ for(strategy in c('E','M')) {
   s<-demo$tables$attribution_summary
   near(sum(s$Contribution[s$Strategy==strategy]),tail(results[[strategy]]$daily$NAV,1)/10000-1)
 }
+# Capital changes units, not strategy returns. Floating-point dollar residuals
+# at a billion dollars must use a relative allowance as well as an absolute floor.
+large_results<-lapply(prepared$targets,function(w) run_backtest_r(prepared$prices,w,1e9,10))
+large<-exposure_research_r(prepared,large_results,spec$tickers,input_kind='synthetic')
+near(large$tables$attribution_summary$Contribution,demo$tables$attribution_summary$Contribution)
+check(large$metadata$daily_reconciliation_max_error>1e-7,'Fixture must exercise dollar roundoff beyond the absolute floor')
+bad<-large_results;bad$E$holdings$Value[1]<-bad$E$holdings$Value[1]+1
+fails(exposure_research_r(prepared,bad,spec$tickers,input_kind='synthetic'),'holdings|NAV')
+bad<-large_results;bad$E$daily$Cost[2]<-bad$E$daily$Cost[2]+1
+fails(exposure_research_r(prepared,bad,spec$tickers,input_kind='synthetic'),'PnL|reconcil')
 unlink(directory,recursive=TRUE)
 cat('Native R exposure tests passed.\n')

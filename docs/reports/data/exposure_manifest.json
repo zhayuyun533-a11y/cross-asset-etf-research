@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "software_version": "0.5.0",
+  "software_version": "0.5.1",
   "engine": "native-R-exposure",
   "input_kind": "historical",
   "currency": "USD",
@@ -37,7 +37,7 @@
     "monthly_returns.csv": "0bbac7fc4cc296d4bddf0b393c10ced5beeee1cc18e8be3e2a59f1a4186ab740",
     "summary.csv": "e85bcf647a5aec5801b56c215f0c8b7d5b1339751d38995f53223fdb3fbf1e57",
     "recovery.csv": "8f1d23b14c8fa9333a1b477cac469672cb196eb70100b64f731ce6d8385ce304",
-    "manifest.json": "40b752170f5fb9b1f6747b5f0a86340b703ab3e27090810b1ad3a7d676198201"
+    "manifest.json": "17a7b0068b7cdc5eb8db0137436bad247e03ded461b102bbab33bac5b0af075a"
   },
   "output_hashes": {
     "asset_map.csv": "b7ec983add5d2422d75fd49b53473627c79a0a3b15e125968f2f6b2a57e850d2",
@@ -47,7 +47,7 @@
     "market_factors.csv": "9628919d2a6a727fe16b6c8784eb37d1d8679620fabb8a9b281e65cfb7fa0f34",
     "market_panel.csv": "e6e3d6e06f230aa19b4c76bd0e28a0d7b28dfba06a7a37a46f2cf254c39d792d",
     "market_regimes.csv": "3acc3c54498b81161f8c16959df99b3c3622caee072d6c6872e80103c5d5387b",
-    "factor_coefficients.csv": "ab625cf01595135a232c6b9f19ee28f30d7e0f28e0a1c12e78fe21c2a49c5100",
+    "factor_coefficients.csv": "d267ef4ca47978abfda2dbc5b48142a02993e15c7b9c3cf329897700ac7f767f",
     "factor_diagnostics.csv": "1d6f040f92373610601b9db187f05eb914508b3c3b88cb7e0e1e794832593b44",
     "macro_monthly.csv": "466e310377659aea3e384c4cf94b9f3899ca09ea070ca6d71bd548b5e01681e2",
     "economic_regimes.csv": "92f7186ab23a3628bfa9062d90f7b724920ac0ac48884d6d198069504547e5d2"
@@ -65,9 +65,12 @@
     "macro_monthly.csv",
     "economic_regimes.csv"
   ],
+  "source_manifest_sha256": "d4e8e9012eb43fd8d0f8f90581ce4cacbfb96f9b213f9af3d0207b1daa9950dd",
   "reconciliation": {
     "status": "passed",
     "daily_money_tolerance": 1e-07,
+    "daily_money_relative_tolerance": 1e-10,
+    "daily_money_scale": "reference_nav",
     "monthly_rate_tolerance": 1e-10
   },
   "macro": {

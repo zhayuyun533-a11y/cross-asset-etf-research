@@ -27,16 +27,44 @@
     if(inherits(a,"Date")) a <- as.character(a)
     if(is.numeric(a) && is.numeric(b)) {
       money <- name %in% c("NAV","Cost","StartValue","EndValue","FinalValue","InitialCapital")
-      absolute <- if(money) 1e-7 else tolerance
       keep <- !is.na(a) & !is.na(b)
+      allowance <- if(money) exposure_money_tolerance_r(b[keep]) else tolerance+1e-10*abs(b[keep])
       if(!identical(is.na(a),is.na(b)) || any(!is.finite(a[keep])) || any(!is.finite(b[keep])) ||
-         any(abs(a[keep]-b[keep])>absolute+1e-10*abs(b[keep])))
+         any(abs(a[keep]-b[keep])>allowance))
         stop("Exposure replay does not match original ",label,": ",name,call.=FALSE)
     } else if(!identical(as.character(a),as.character(b))) {
       stop("Exposure replay does not match original ",label,": ",name,call.=FALSE)
     }
   }
   invisible(TRUE)
+}
+
+.exposure_proxy_history_r <- function(path,proxies,prepared,start,end,verify_us_calendar,calendar_path) {
+  prior <- shift_month_r(start,-1L)
+  if(verify_us_calendar) {
+    required_dates <- expected_sessions_r(prior,end,calendar_path)
+  } else {
+    prior_dates <- prepared$history$Date[format(prepared$history$Date,'%Y-%m')==format(prior,'%Y-%m')]
+    if(!length(prior_dates)) stop('Source research has no preceding proxy month-end date.',call.=FALSE)
+    required_dates <- c(tail(prior_dates,1L),prepared$prices$Date)
+  }
+  # Proxies measure returns; they never generate a twelve-month trading signal.
+  # Read their own coverage window without running strategy preparation.
+  history <- load_prices_r(path,proxies,allow_incomplete=TRUE,
+    month_range=c(format(prior,'%Y-%m'),format(parse_month_r(end),'%Y-%m')))
+  for(ticker in proxies) {
+    observed <- history$Date[!is.na(history[[ticker]])]
+    missing <- required_dates[!required_dates %in% observed]
+    extra <- observed[observed>=required_dates[1] & !observed %in% required_dates]
+    if(length(missing)) stop('Proxy prices for ',ticker,' are missing required date(s): ',
+      paste(head(missing,8L),collapse=', '),'.',call.=FALSE)
+    if(length(extra)) stop('Proxy prices for ',ticker,' contain date(s) outside the ',
+      if(verify_us_calendar) 'XNYS trading calendar' else 'source research calendar',': ',
+      paste(head(extra,8L),collapse=', '),'.',call.=FALSE)
+  }
+  history <- history[history$Date %in% required_dates,,drop=FALSE]
+  validate_wide_prices_r(history,proxies)
+  history
 }
 
 etf_write_exposure <- function(run_directory,output,macro_directory=NULL,proxy_prices=NULL,
@@ -86,7 +114,7 @@ etf_write_exposure <- function(run_directory,output,macro_directory=NULL,proxy_p
      !identical(digest::digest(file=file.path(frozen,"prices.csv"),algo="sha256"),manifest$price_sha256))
     stop("Input changed while freezing exposure replay.",call.=FALSE)
   prepared <- prepare_comparison_r(file.path(frozen,"prices.csv"),tickers,manifest$requested_start,manifest$requested_end,
-                                  verify_us_calendar=manifest$input_kind=="historical")
+    verify_us_calendar=manifest$input_kind=="historical",calendar_path=file.path(.etf_r_directory,"data","us_sessions.csv"))
   results <- lapply(prepared$targets,function(w) run_backtest_r(prepared$prices,w,capital,fee))
   original_daily <- .exposure_read_r(frozen,"portfolio_daily")
   monthly <- summaries <- recoveries <- list()
@@ -129,17 +157,16 @@ etf_write_exposure <- function(run_directory,output,macro_directory=NULL,proxy_p
       stop("Proxy provenance hash or data type does not match the proxy CSV.",call.=FALSE)
     proxies <- if(manifest$input_kind=="synthetic") c("DEMOETF1","DEMOETF2","DEMOETF3") else c("SPY","IEF","GLD")
     if(!all(proxies %in% unlist(record$requested$tickers))) stop("Proxy provenance must cover all three fixed proxies.",call.=FALSE)
-    if(!identical(record$source$currency,"USD") && manifest$input_kind=="historical")
-      stop("Historical proxy provenance must state USD currency.",call.=FALSE)
+    source <- etf_provenance_source(record,proxies,manifest$input_kind)
     file.copy(proxy_prices,file.path(frozen,"proxy_prices.csv"))
     file.copy(proxy_provenance,file.path(frozen,"proxy_provenance.json"))
     auxiliary_hashes$proxy_prices <- hash
     auxiliary_hashes$proxy_provenance <- digest::digest(file=proxy_provenance,algo="sha256")
-    proxy_prepared <- prepare_comparison_r(file.path(frozen,"proxy_prices.csv"),proxies,
-      manifest$requested_start,manifest$requested_end,verify_us_calendar=manifest$input_kind=="historical")
-    proxy_history <- proxy_prepared$history
-    proxy_metadata <- list(provider=record$source$provider,price_field=record$source$price_field,
-      currency=record$source$currency,retrieved_at=record$retrieved_at,price_sha256=hash)
+    proxy_history <- .exposure_proxy_history_r(file.path(frozen,"proxy_prices.csv"),proxies,prepared,
+      manifest$requested_start,manifest$requested_end,verify_us_calendar=manifest$input_kind=="historical",
+      calendar_path=file.path(.etf_r_directory,"data","us_sessions.csv"))
+    proxy_metadata <- list(provider=source$provider,price_field=source$price_field,
+      currency=source$currency,verification=source$verification,retrieved_at=record$retrieved_at,price_sha256=hash)
   } else if(!is.null(proxy_provenance)) stop("--proxy-provenance needs --proxy-prices.",call.=FALSE)
   result <- exposure_research_r(prepared,results,tickers,input_kind=manifest$input_kind,
                                asset_map=asset_map,proxy_history=proxy_history)
@@ -182,15 +209,15 @@ etf_write_exposure <- function(run_directory,output,macro_directory=NULL,proxy_p
   for(name in names(tables)) write.csv(tables[[name]],file.path(stage,paste0(name,".csv")),row.names=FALSE,na="")
   files <- paste0(names(tables),".csv")
   metadata <- result$metadata
-  exposure_manifest <- list(schema_version=1L,software_version="0.5.0",engine="native-R-exposure",
+  exposure_manifest <- list(schema_version=1L,software_version="0.5.1",engine="native-R-exposure",
     input_kind=manifest$input_kind,currency="USD",initial_capital=capital,fee_bp=fee,tickers=as.list(tickers),
     first_month=manifest$requested_start,last_month=manifest$requested_end,input_hashes=original_hashes,
     price_sha256=manifest$price_sha256,auxiliary_hashes=auxiliary_hashes,table_files=files,
     output_hashes=.exposure_hashes_r(stage,files),proxy_status=metadata$proxy_status,
     proxy_tickers=metadata$proxy_tickers,proxy_source=proxy_metadata,excluded_initial_month=metadata$excluded_initial_month,
     min_model_months=36L,lag_settings=list(primary=6L,sensitivity=c(3L,12L)),
-    reconciliation=list(status="passed",daily_money_tolerance=1e-7,monthly_rate_tolerance=1e-10,
-      daily_reconciliation_max_error=metadata$daily_reconciliation_max_error),
+    reconciliation=c(list(status="passed"),metadata$reconciliation_tolerances,
+      list(daily_reconciliation_max_error=metadata$daily_reconciliation_max_error)),
     classification=list(unclassified_tickers=metadata$unclassified_tickers,source=metadata$classification_source),
     macro=macro_metadata,
     methods=list(attribution="Dollar PnL / period start NAV; fees separate; additive to actual return, not CAGR.",

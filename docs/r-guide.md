@@ -39,6 +39,40 @@ Rscript r/run.R download --tickers DBC EFA GLD IEF SPY VNQ \
 
 也可使用来源可核验的本地 CSV，列名为 `Date`、`Ticker`、`Adj Close`。日期使用 `YYYY-MM-DD`，每只 ETF 在所需共同交易日均需有唯一、有限、正的价格，并提供复权口径、美国上市和美元计价的来源记录。历史比较会校验美国交易日历；真实行情缺失时不会把缺口当作现金收益，也不会自动改变篮子或起始月份。
 
+### 本地 CSV 与来源记录模板
+
+CSV 的形状如下；这两行数值是虚构示例，不能作为真实历史研究输入。实际文件须包含研究窗口及形成首个信号所需的全部交易日。
+
+```csv
+Date,Ticker,Adj Close
+2015-12-31,SPY,100.00
+2016-01-04,SPY,100.50
+```
+
+准备完整的 `local-data/prices.csv` 后，可在 R 中复制以下模板，修改代码、供应商和复权字段说明，再生成与文件指纹绑定的 `provenance.json`：
+
+```r
+prices <- "local-data/prices.csv"
+tickers <- c("SPY", "IEF")
+record <- list(
+  schema_version = 1L,
+  input_kind = "historical",
+  source = list(
+    provider = "替换为实际供应商名称及来源地址",
+    price_field = "替换为供应商复权字段名称及分红、拆股处理说明",
+    verification = "Unverified: attach the source documentation"
+  ),
+  retrieved_at = format(Sys.time(), "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
+  requested = list(tickers = tickers, start = "2017-01", end = "2017-12"),
+  normalized = list(path = "prices.csv", sha256 = digest::digest(file = prices, algo = "sha256")),
+  raw_files = lapply(tickers, function(ticker) list(ticker = ticker))
+)
+jsonlite::write_json(record, "local-data/provenance.json",
+                     auto_unbox = TRUE, pretty = TRUE)
+```
+
+仅在来源材料能证明时，才给每个 `raw_files` 条目添加 `currency = "USD"`、`instrument_type = "ETF"` 和实际 `exchange` 代码，并保留依据。例如 Yahoo 使用 `PCX` 表示 NYSE Arca；支持的美国交易所代码与下载器一致：`ASE`、`BTS`、`NAS`、`NGM`、`NCM`、`NMS`、`NYQ`、`PCX`。这些字段也可在 `source` 中声明，适用于整个文件；明确冲突的币种、交易所或工具类型会被拒绝。仅填写来源名称或写一段“已核验”文字，不能替代逐只 ETF 的元数据。缺少字段时，结果中的来源核验状态保留为 `Unverified`；清单的 USD 表示本研究要求的计价口径。
+
 ## 比较两种策略
 
 ```bash
