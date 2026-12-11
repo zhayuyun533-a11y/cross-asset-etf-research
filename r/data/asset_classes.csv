@@ -1,7 +1,0 @@
-"Ticker","AssetClass","SourceURL","ClassificationStatus"
-"DBC","Commodities","https://www.invesco.com/us/en/financial-products/etfs/invesco-db-commodity-index-tracking-fund.html","verified"
-"EFA","International_Equity","https://www.ishares.com/us/products/239623/ishares-msci-eafe-etf","verified"
-"GLD","Gold","https://www.spdrgoldshares.com/usa/gld/","verified"
-"IEF","US_Treasury","https://www.ishares.com/us/products/239456/ishares-710-year-treasury-bond-etf","verified"
-"SPY","US_Equity","https://www.ssga.com/us/en/intermediary/etfs/state-street-spdr-sp-500-etf-trust-spy","verified"
-"VNQ","REIT_Equity","https://advisors.vanguard.com/investments/products/vnq/vanguard-real-estate-etf","verified"
