@@ -1,6 +1,6 @@
 # Compare a new ETF basket with Python
 
-This reference preserves the original Python route. For native R, independent entry cohorts and HTML reports, use [R workflow](r-workflow.md). Do not pass Python-only calendar flags to R. The R `summary.csv` uses the requested fee and its default capital is USD 10,000; Python's original `performance.csv` remains its 10 bp table.
+Use the Python engine for new comparisons. `performance.csv` reports the main 10 bp fee; `--fee-bp` adds a requested fee to the sensitivity and recovery comparison. Initial capital is fixed at 600 cash units.
 
 Use one daily adjusted-close CSV with `Date`, `Ticker` and `Adj Close`, with ISO dates and finite positive prices. Each ETF needs one record per required session. For historical data, confirm US listings and USD quotes from the source and preserve the price snapshot and provenance. See [market data](market-data.md).
 

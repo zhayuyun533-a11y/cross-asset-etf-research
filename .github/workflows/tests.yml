@@ -22,6 +22,6 @@ jobs:
         with:
           python-version: "3.14"
       - run: python -m pip install -e ".[test]"
-      - name: Run Python tests without optional R execution
-        run: python -m pytest -q -m "not native_r"
+      - name: Run Python tests
+        run: python -m pytest -q
 

@@ -2,15 +2,7 @@
 
 Use daily USD adjusted closes for US-listed ETFs on a shared trading calendar. Prefer the user's verifiable source when supplied and keep the CSV unchanged. If the user provides only symbols and dates, default to Yahoo Finance.
 
-For native R, resolve `<r-directory>` using [runtime setup](runtime.md), then run:
-
-```bash
-Rscript "<r-directory>/run.R" download \
-  --tickers SPY IEF GLD --start 2016-01 --end 2020-12 \
-  --output-dir "local-data/example"
-```
-
-For the original Python route:
+Use the Python downloader:
 
 ```bash
 "<environment-python>" -m etf_backtest.market_data \
@@ -18,7 +10,7 @@ For the original Python route:
   --output-dir "local-data/example"
 ```
 
-Both helpers request the lookback history along with the test window, preserve raw responses and write `prices.csv` and `provenance.json`. Use a fresh path. Read the provenance for provider, actual price field, retrieval time, per-symbol coverage, listing/currency checks and file hashes. R historical comparison checks the bundled US session calendar automatically; Python comparison requires `--verify-us-calendar`. This checks dates against the NYSE calendar, including dates missing for every ticker. Verify that selected ETF listings use that calendar. Refer to [adjusted close on Yahoo Finance](https://help.yahoo.com/kb/SLN28256.html).
+The helper requests the lookback history along with the test window, preserves raw responses and writes `prices.csv` and `provenance.json`. Use a fresh path. Read the provenance for provider, actual price field, retrieval time, per-symbol coverage, listing/currency checks and file hashes. Historical comparison requires `--verify-us-calendar`. This checks dates against the NYSE calendar, including dates missing for every ticker. Verify that selected ETF listings use that calendar. Refer to [adjusted close on Yahoo Finance](https://help.yahoo.com/kb/SLN28256.html).
 
 ## User-provided data
 

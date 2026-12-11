@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run optional, licensed native Stata research on frozen R portfolio outputs.
+"""Run optional, licensed native Stata research on frozen portfolio CSV outputs.
 
 This boundary checks data identity and references. All statistical estimates are
 computed by research.do in Stata; no Stata license or raw log is exported.
@@ -35,8 +35,6 @@ def safe_path(path):
 
 def settings(directory):
     manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
-    if manifest.get("engine") != "native-R":
-        raise ValueError("This Stata module requires the native R research outputs.")
     if manifest.get("currency") != "USD" or manifest.get("input_kind") not in ("historical", "synthetic"):
         raise ValueError("Expected USD research explicitly labelled historical or synthetic.")
     for key, lower, upper in (("initial_capital", 0, math.inf), ("fee_bp", 0, 10000)):
@@ -114,7 +112,7 @@ def run_stata(input_directory, output_directory, *, stata=None):
         if path.is_symlink() or requested_input.is_symlink():
             raise ValueError("Stata inputs must be regular files, not symbolic links.")
         if not path.is_file():
-            raise FileNotFoundError(f"Missing R research input: {name}")
+            raise FileNotFoundError(f"Missing portfolio research input: {name}")
     source, output = requested_input.resolve(), requested_output.resolve()
     if source == output or source.is_relative_to(output):
         raise ValueError("Output must not contain or replace the input directory.")

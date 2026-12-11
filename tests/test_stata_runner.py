@@ -22,12 +22,36 @@ def module():
 
 @pytest.fixture
 def inputs(tmp_path):
-    target = tmp_path / 'R input with spaces'
+    target = tmp_path / 'Portfolio input with spaces'
     target.mkdir()
-    for name in ('portfolio_daily.csv', 'monthly_returns.csv', 'summary.csv', 'recovery.csv', 'manifest.json'):
-        shutil.copyfile(ROOT / 'docs/reports/data' / name, target / name)
-    meta = json.loads((target / 'manifest.json').read_text())
-    meta['inputs'] = {'local_path': 'PRIVATE_PATH_SENTINEL'}
+    dates = pd.date_range('2020-01-01', periods=30, freq='MS')
+    daily, monthly, summaries, recoveries = [], [], [], []
+    for strategy, phase in (('E', 0), ('M', 1)):
+        returns = .01 + .004 * np.sin(np.arange(len(dates)) * .7 + phase)
+        values = 10000 * np.cumprod(1 + returns)
+        for index, date in enumerate(dates):
+            day = date.strftime('%Y-%m-%d')
+            daily.append(dict(Strategy=strategy, Date=day, NAV=values[index],
+                              DailyReturn=returns[index], Cost=0))
+            monthly.append(dict(Strategy=strategy, Period=date.strftime('%Y-%m'),
+                                StartDate=day, EndDate=day,
+                                StartValue=10000 if index == 0 else values[index-1],
+                                EndValue=values[index], Return=returns[index]))
+        years = (dates[-1] - dates[0]).days / 365.25
+        summaries.append(dict(Strategy=strategy, InitialCapital=10000,
+                              TotalReturn=values[-1]/10000-1,
+                              CAGR=(values[-1]/10000)**(1/years)-1,
+                              Volatility=returns[1:].std(ddof=1)*np.sqrt(252),
+                              MaxDrawdown=0, FinalValue=values[-1], FeeBP=10))
+        recoveries.append(dict(Strategy=strategy, Peak='', Trough='', Recovery='',
+                               MaxDrawdown=0, RecoveryStatus='no_drawdown',
+                               TroughToRecoveryDays='', PeakToRecoveryDays='',
+                               OngoingDays=0, PeakIsInitialCapital=False))
+    for name, rows in (('portfolio_daily', daily), ('monthly_returns', monthly),
+                       ('summary', summaries), ('recovery', recoveries)):
+        pd.DataFrame(rows).to_csv(target / (name + '.csv'), index=False)
+    meta = dict(currency='USD', input_kind='synthetic', initial_capital=10000,
+                fee_bp=10, inputs={'local_path': 'PRIVATE_PATH_SENTINEL'})
     (target / 'manifest.json').write_text(json.dumps(meta))
     return target
 
@@ -99,18 +123,18 @@ def test_input_settings_and_links_fail_before_native(tmp_path,inputs,fault):
     if fault=='missing': (inputs/'monthly_returns.csv').unlink()
     if fault=='symlink':
         (inputs/'summary.csv').unlink()
-        (inputs/'summary.csv').symlink_to(ROOT/'docs/reports/data/summary.csv')
+        (inputs/'summary.csv').symlink_to(inputs/'portfolio_daily.csv')
     with pytest.raises((ValueError,FileNotFoundError)):
         runner.run_stata(inputs,tmp_path/'invalid',stata='/licensed/stata')
     assert not (tmp_path/'invalid').exists()
 
 
-def test_licensed_stata_pipeline_and_independent_bartlett_se(tmp_path):
+def test_licensed_stata_pipeline_and_independent_bartlett_se(tmp_path, inputs):
     import os
     executable=os.environ.get('ETF_STATA')
     if not executable:
         pytest.skip('Licensed Stata check requires ETF_STATA; public CI needs no license')
-    output=module().run_stata(ROOT/'docs/reports/data',tmp_path/'licensed-result',stata=executable)
+    output=module().run_stata(inputs,tmp_path/'licensed-result',stata=executable)
     pairs=pd.read_csv(output/'stata_monthly_pairs.csv')
     inference=pd.read_csv(output/'stata_inference.csv')
     values=pairs.Difference.to_numpy()
