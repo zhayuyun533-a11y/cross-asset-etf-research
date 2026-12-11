@@ -1,0 +1,4 @@
+interface:
+  display_name: "跨资产 ETF 策略研究助手"
+  short_description: "用 Python 比较 ETF 收益、费用与回撤恢复，可选 Stata 统计分析"
+  default_prompt: "用 $cross-asset-etf-research 跑合成示例，比较等权和动量的收益、回撤与恢复情况，说明结果文件在哪里。"
