@@ -1,4 +1,0 @@
-interface:
-  display_name: "跨资产 ETF 策略研究助手"
-  short_description: "比较 ETF 收益回撤、资产贡献和经济环境，生成 HTML，可选 Stata 复核"
-  default_prompt: "用 $cross-asset-etf-research 的 R 路线跑合成示例，初始资金 10,000 美元，比较收益、回撤和恢复情况，并生成 HTML 报告。"
