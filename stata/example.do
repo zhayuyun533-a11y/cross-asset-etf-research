@@ -4,10 +4,10 @@ set more off
 args inputdir outputdir initialcapital
 
 * Recommended production entry: stata/run.py. It snapshots derived inputs,
-* verifies results against R, and creates the hashes required by the HTML report.
+* verifies results against supplied reference tables, and records file hashes.
 * This direct teaching entry illustrates the native calculations independently.
 *
-* First create a synthetic R research run following the README, then in Stata:
+* Prepare the portfolio CSV schema described in docs/stata-guide.md, then in Stata:
 * do "stata/example.do" "runs/demo" "runs/demo/stata-native" 10000
 * The output directory must not exist. Parent directories must already exist.
 * Use the initial capital in the input manifest, not a new capital assumption.
