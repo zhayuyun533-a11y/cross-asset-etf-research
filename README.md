@@ -7,7 +7,7 @@
 [![Python checks](https://github.com/zhayuyun533-a11y/cross-asset-etf-research/actions/workflows/tests.yml/badge.svg?branch=main)](https://github.com/zhayuyun533-a11y/cross-asset-etf-research/actions/workflows/tests.yml?query=branch%3Amain)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
-[下载 Skill](cross-asset-etf-research.zip) · [安装说明](docs/installation.md) · [六只 ETF 历史案例](docs/case-study.md) · [Stata 使用说明](docs/stata-guide.md)
+[下载 Skill](cross-asset-etf-research.zip) · [安装说明](docs/installation.md) · [六只 ETF 历史案例](docs/case-study.md) · [Stata 使用说明](docs/stata-guide.md) · [第八阶段收益归因](docs/phase8.md)
 
 ## 能研究什么
 
