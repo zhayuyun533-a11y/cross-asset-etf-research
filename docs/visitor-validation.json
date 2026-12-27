@@ -1,0 +1,143 @@
+{
+  "schema": "etf-public-visitor-check-v1",
+  "checked_at_utc": "2026-12-27T23:29:34.270846+00:00",
+  "public_commit_checked": "3ecd86a44915db354b97157bfe901d83b07b4813",
+  "browser_readability": {
+    "README_title_navigation_tables_and_svg": "visible and readable",
+    "Markdown_report": "rendered by GitHub",
+    "PDF_report": "preview loaded successfully",
+    "README_Skill_link": "clicked and downloaded successfully"
+  },
+  "links": {
+    "checked_local_links": 36,
+    "local_links_all_resolve": true,
+    "anonymous_http": [
+      {
+        "url": "https://github.com/zhayuyun533-a11y/cross-asset-etf-research/",
+        "status": 200,
+        "content_type": "text/html; charset=utf-8",
+        "bytes": 265072
+      },
+      {
+        "url": "https://github.com/zhayuyun533-a11y/cross-asset-etf-research/blob/main/docs/research-report.md",
+        "status": 200,
+        "content_type": "text/html; charset=utf-8",
+        "bytes": 337935
+      },
+      {
+        "url": "https://github.com/zhayuyun533-a11y/cross-asset-etf-research/blob/main/docs/research-report.pdf",
+        "status": 200,
+        "content_type": "text/html; charset=utf-8",
+        "bytes": 169309,
+        "sha256": "4580e92b1221cbb832c64976315c1513fcedbad1f25af9eb23e44f8a26943ec6"
+      },
+      {
+        "url": "https://github.com/zhayuyun533-a11y/cross-asset-etf-research/blob/main/docs/executive-summary.md",
+        "status": 200,
+        "content_type": "text/html; charset=utf-8",
+        "bytes": 188901
+      },
+      {
+        "url": "https://github.com/zhayuyun533-a11y/cross-asset-etf-research/blob/main/docs/executive-summary.pdf",
+        "status": 200,
+        "content_type": "text/html; charset=utf-8",
+        "bytes": 169377,
+        "sha256": "75b2e279a54c47c684296e88c9248d3c9a7603dca362b3931899cbd640be111f"
+      },
+      {
+        "url": "https://github.com/zhayuyun533-a11y/cross-asset-etf-research/blob/main/docs/installation.md",
+        "status": 200,
+        "content_type": "text/html; charset=utf-8",
+        "bytes": 203787
+      },
+      {
+        "url": "https://github.com/zhayuyun533-a11y/cross-asset-etf-research/releases/tag/v1.0.0",
+        "status": 200,
+        "content_type": "text/html; charset=utf-8",
+        "bytes": 153668
+      },
+      {
+        "url": "https://raw.githubusercontent.com/zhayuyun533-a11y/cross-asset-etf-research/main/docs/research-report.pdf",
+        "status": 200,
+        "content_type": "application/octet-stream",
+        "bytes": 115070,
+        "sha256": "e01506e6fe2891f7e15b722858023082fb7c31e6ecdf084ba173dec1fa3a71c5"
+      },
+      {
+        "url": "https://github.com/zhayuyun533-a11y/cross-asset-etf-research/releases/download/v1.0.0/cross-asset-etf-research-v1.0.0-skill.zip",
+        "status": 200,
+        "content_type": "application/octet-stream",
+        "bytes": 179211,
+        "sha256": "880be52dabca057c1b86c38f921260fbe8343f4c695ed00f283f2c2c5b8a8081"
+      }
+    ]
+  },
+  "pdf_downloads": [
+    {
+      "name": "research-report.pdf",
+      "pages": 9,
+      "sha256": "e01506e6fe2891f7e15b722858023082fb7c31e6ecdf084ba173dec1fa3a71c5",
+      "title_and_results_present": true
+    },
+    {
+      "name": "executive-summary.pdf",
+      "pages": 1,
+      "sha256": "b158886fe970e8a440d1ab0ec0b813dd77696365789457ef5979d8614b764f57",
+      "title_and_results_present": true
+    }
+  ],
+  "downloaded_skill_sha256": "880be52dabca057c1b86c38f921260fbe8343f4c695ed00f283f2c2c5b8a8081",
+  "skill_manifest_files_verified": 44,
+  "fresh_skill_installation": {
+    "fresh_environment": true,
+    "system_site_packages": false,
+    "installed_import_verified": true,
+    "version": "1.0.0",
+    "python": "3.14.6",
+    "platform": "Darwin arm64",
+    "packages": {
+      "numpy": "2.4.6",
+      "pandas": "3.0.3",
+      "exchange-calendars": "4.13.2"
+    },
+    "python_only_status": "python_only",
+    "native_stata": {
+      "status": "passed",
+      "scalar_checks": 40,
+      "native_stata": "completed",
+      "stata_version": "19.5",
+      "all_tail_scalar_checks": 136,
+      "tail_slots_checked": 160,
+      "daily_return_checks": 6256,
+      "max_abs_tail_error": 8.881784197001252e-16,
+      "max_abs_daily_error": 5.0306980803327406e-17,
+      "max_abs_performance_error": 1.0408340855860843e-16,
+      "max_abs_same_day_error": 3.552713678800501e-15,
+      "stata_script_sha256": "5010e3d4f121e239ec18a1f91ed66734457e455be877bc6bad494f30789cf8dc"
+    }
+  },
+  "fresh_source_reproduction": {
+    "source": "anonymous public Git clone",
+    "system_site_packages": false,
+    "dependency_installation": "fresh virtual environment; official index; wheels may use pip download cache",
+    "synthetic_run": "passed",
+    "tests_passed": 344,
+    "optional_tests_skipped": 26,
+    "failures": 0,
+    "errors": 0
+  },
+  "scope_limit": "Public visitors can run the synthetic workflow and inspect published summaries; exact original historical daily account reproduction requires private linked source archives. No new market observations or private inputs were used.",
+  "documentation_adjustments": [
+    "Add clone and working-directory steps before source installation",
+    "Put published Skill download and receiving-project installation before optional rebuild instructions",
+    "Create dist before an optional Skill build",
+    "Explain expected output files and Python-only verification status"
+  ],
+  "research_results_or_strategy_changed": false,
+  "release_assets_changed": false,
+  "optional_source_skill_build": {
+    "status": "passed",
+    "zip_matches_public_download": true,
+    "sha256": "880be52dabca057c1b86c38f921260fbe8343f4c695ed00f283f2c2c5b8a8081"
+  }
+}
