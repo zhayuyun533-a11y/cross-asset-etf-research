@@ -12,3 +12,7 @@ local-data/
 *.smcl
 *.stswp
 *.sttmp
+
+.local/
+dist/
+artifacts/

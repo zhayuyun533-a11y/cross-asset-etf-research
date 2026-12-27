@@ -4,14 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "etf-backtest"
-version = "0.5.1"
-description = "Compare ETF strategies from local prices and replay the original six-ETF study"
+version = "1.0.0"
+description = "Dynamic Portfolio Risk Management and Momentum Strategies across Market Regimes"
 requires-python = ">=3.11"
 dependencies = ["pandas==3.0.3", "numpy==2.4.6", "exchange-calendars==4.13.2"]
 
 [project.optional-dependencies]
 test = ["pytest==9.0.3"]
 plot = ["matplotlib==3.11.0"]
+report = ["reportlab==4.4.10"]
 
 [project.scripts]
 etf-backtest = "etf_backtest.cli:main"
