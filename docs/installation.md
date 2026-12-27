@@ -1,38 +1,68 @@
-# 安装与使用
+# Installation and reproducible examples
 
-## 直接运行源码
+**Dynamic Portfolio Risk Management and Momentum Strategies across Market Regimes**
 
-下载或克隆仓库，使用 Python 3.11 或更新版本。在仓库根目录执行：
+不同市场环境下的动态投资组合风险管理与动量策略研究
+
+Version 1.0.0 provides the Python research workflow and an installable Codex Skill. Native Stata replication uses the user's licensed Stata 19+ installation; it is optional for generating and reading Python results. The [dated local acceptance record](acceptance-v1.0.0.md) preserves the checks performed before publication and does not describe the repository's current publication status.
+
+## Source checkout
+
+Use Python 3.11 or newer and a fresh virtual environment in the repository root:
 
 ```bash
 python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -e ".[test]"
-python -m etf_backtest.demo runs/demo
+.venv/bin/python -m pip install -e '.[test]'
+.venv/bin/python -m etf_backtest.stage9 --synthetic --output-dir runs/tail-demo
 ```
 
-Windows 使用 `.venv\Scripts\Activate.ps1`。安装依赖需要网络或准备好的本地安装包；合成示例运行时无需下载行情。输出目录必须是新目录。示例价格为虚构数据，不能作为市场结论。
+On Windows replace `.venv/bin/python` with `.venv/Scripts/python.exe`. The first installation needs a package index or a prepared wheel directory compatible with the interpreter and platform. The pinned dependencies are in `pyproject.toml`. After installation the examples run offline. Each output directory must be new.
 
-## 安装 Codex Skill
-
-1. 下载首页的 [Skill ZIP](../cross-asset-etf-research.zip)，完整解压。
-2. 将其中的 `cross-asset-etf-research` 文件夹放到目标项目的 `.agents/skills/` 下。
-3. 在 Codex 中使用 `$cross-asset-etf-research` 发出请求，先跑合成示例检查环境。
-
-独立安装包带有本地引擎源码。需要新建 Python 环境时执行：
+The synthetic four-portfolio example verifies the data-to-risk workflow. Its numbers are fictional and are not research findings. The earlier adjusted-price E/M example remains available:
 
 ```bash
-python3 "<skill-directory>/scripts/setup_runtime.py" "<new-environment-directory>"
+.venv/bin/python -m etf_backtest.demo runs/price-demo --export-stata
+.venv/bin/python -m pytest -q
 ```
 
-随后使用脚本打印的解释器路径运行 `-m etf_backtest.demo` 或 `-m etf_backtest compare`。源码入口在 `src/etf_backtest/`；安装包的源码在 `assets/engine/`。详细说明见[环境参考](../.agents/skills/cross-asset-etf-research/references/runtime.md)。
+## Portable Codex Skill
 
-## 自行打包
+Build the code-and-instructions bundle from the reviewed source:
 
 ```bash
-python tools/build_skill_bundle.py dist/skill-bundle
+python3 tools/build_skill_bundle.py dist/skill-v1
 ```
 
-这会创建完整 Skill 文件夹和 ZIP。目录必须尚不存在；包内不包含历史行情、私人日志、Stata 软件或许可。可选 Stata 代码在源码的 `stata/` 或安装包的 `assets/stata/`，输入要求见 [Stata 指南](stata-guide.md)。
+The destination's parent (`dist/` here) must already exist, and the destination itself must be new. The builder produces a complete `cross-asset-etf-research/` directory plus a ZIP of the same name. Its explicit allowlist includes the Python engine, current Stata scripts and research references. `MANIFEST.json` records every included file's SHA-256 and size. Fixed ZIP metadata and file ordering make repeated builds of identical content byte-for-byte reproducible.
 
-[返回首页](../README.md)
+Extract the complete directory into the receiving project's `.agents/skills/`. Preserve `assets`, `references`, `scripts` and `agents`; copying only `SKILL.md` is insufficient. Reopen the project so Codex can discover it. To install its included Python engine into a fresh environment:
+
+```bash
+python3 .agents/skills/cross-asset-etf-research/scripts/setup_runtime.py .venv
+.venv/bin/python -m etf_backtest.stage9 --synthetic --output-dir runs/installed-demo
+```
+
+The helper prints the exact interpreter path to use. Compatible local wheels can be selected through `PIP_NO_INDEX=1` and `PIP_FIND_LINKS`; see the bundled [runtime reference](../.agents/skills/cross-asset-etf-research/references/runtime.md). Stata scripts remain under the installed Skill's `assets/stata/`, separate from the pip-installed Python package.
+
+A useful Codex request is:
+
+> Use $cross-asset-etf-research to run the four-portfolio synthetic example, explain the return, drawdown and historical VaR/ES tradeoffs, and show the verification status and result files.
+
+## Private historical replay
+
+The public source and Skill contain no raw prices or private Phase 7/8 archives. With the original archives available locally, run:
+
+```bash
+.venv/bin/python -m etf_backtest.stage9 \
+  --phase7-archive /path/to/private-phase7.zip \
+  --phase8-archive /path/to/private-phase8.zip \
+  --output-dir runs/historical-tail
+```
+
+Add `--stata /path/to/licensed-stata-binary` to run independent native Stata calculations. In a pip-installed Skill also specify `--stata-do .agents/skills/cross-asset-etf-research/assets/stata/tail_risk.do`. See the [Stata guide](stata-guide.md) and [tail-risk reference](../.agents/skills/cross-asset-etf-research/references/tail-risk.md) for interpretation and exact conventions.
+
+The original frozen four-account run uses USD 600, whole shares, delayed dividend availability and per-side trading costs. Its result cannot be recreated from public monthly differences alone. Do not substitute the adjusted-price demonstration, fetch a new snapshot and claim it is the old one, or label a Python-only run as Stata verified. Saved reports can be read without installing either application.
+
+Raw market material, daily per-asset holdings, logs, licence information and personal paths remain local. Building a bundle is not authorization to push, publish, trade or change the future observation protocol.
+
+[Return to README](../README.md)

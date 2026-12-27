@@ -1,0 +1,158 @@
+{
+  "schema_version": 1,
+  "status": "passed",
+  "scope": "Independent fresh-context behavioral evaluation of the final installable Skill using fictitious accounts only",
+  "evaluated_artifact": {
+    "relative_directory": "dist/skill-release/cross-asset-etf-research",
+    "zip_sha256": "5bc3e85bcbea7015ed444e1b1c51f4268a3fa3446c5bc2aba14defe1891ee713",
+    "manifest_sha256": "cb79f2f6478fdaa40c2089dbcd08c89207577e9f9cb07b7006c9342523bf3ee3",
+    "version": "1.0.0"
+  },
+  "installation": {
+    "isolated_virtual_environment": true,
+    "engine_installed_from_bundle_copy": true,
+    "engine_import_verified_in_isolated_site_packages": true,
+    "offline": true,
+    "dependency_source": "Existing installed exact dependencies inherited by local virtual environment",
+    "pip_flags": [
+      "--no-deps",
+      "--no-build-isolation"
+    ],
+    "fresh_offline_dependency_resolution_tested": false,
+    "fresh_offline_install_requirement": "A compatible local wheelhouse is required for fully fresh offline dependency installation",
+    "versions": {
+      "python": "3.14.6",
+      "etf-backtest": "1.0.0",
+      "pandas": "3.0.3",
+      "numpy": "2.4.6",
+      "exchange-calendars": "4.13.2"
+    }
+  },
+  "fictitious_sample": {
+    "input_kind": "synthetic",
+    "daily_closes": 1565,
+    "daily_returns": 1564,
+    "first_close": "2020-01-02",
+    "last_close": "2025-12-31",
+    "initial_capital": 600,
+    "strategies": [
+      "E",
+      "F",
+      "C",
+      "M"
+    ],
+    "tail_levels": [
+      95,
+      99
+    ],
+    "forward_months": 0
+  },
+  "native_verification": {
+    "status": "passed",
+    "scalar_checks": 40,
+    "native_stata": "completed",
+    "stata_version": "19.5",
+    "all_tail_scalar_checks": 136,
+    "tail_slots_checked": 160,
+    "daily_return_checks": 6256,
+    "max_abs_tail_error": 8.881784197001252e-16,
+    "max_abs_daily_error": 5.0306980803327406e-17,
+    "max_abs_performance_error": 1.0408340855860843e-16,
+    "max_abs_same_day_error": 3.552713678800501e-15,
+    "stata_script_sha256": "5010e3d4f121e239ec18a1f91ed66734457e455be877bc6bad494f30789cf8dc"
+  },
+  "output_hash_checks": {
+    "completion.csv": true,
+    "daily_returns.csv": true,
+    "extreme_days.csv": true,
+    "own_tails.csv": true,
+    "performance.csv": true,
+    "regime_definitions.csv": true,
+    "regime_tail.csv": true,
+    "same_day_floor.csv": true,
+    "same_day_summary.csv": true,
+    "stata_performance.csv": true,
+    "stata_same_day.csv": true,
+    "stata_tail.csv": true,
+    "tail_summary.csv": true,
+    "verification.json": true
+  },
+  "independent_full_sample_tail_check": {
+    "results": [
+      {
+        "strategy": "E",
+        "level": 95,
+        "VaR": 0.01433331463875509,
+        "ES": 0.020374637304490125,
+        "maximum_absolute_error": 3.469446951953614e-18
+      },
+      {
+        "strategy": "E",
+        "level": 99,
+        "VaR": 0.023157004876363185,
+        "ES": 0.03117543177538363,
+        "maximum_absolute_error": 0.0
+      },
+      {
+        "strategy": "F",
+        "level": 95,
+        "VaR": 0.009264154515190692,
+        "ES": 0.013191014247918586,
+        "maximum_absolute_error": 0.0
+      },
+      {
+        "strategy": "F",
+        "level": 99,
+        "VaR": 0.014999553169636082,
+        "ES": 0.020211530653999353,
+        "maximum_absolute_error": 0.0
+      },
+      {
+        "strategy": "C",
+        "level": 95,
+        "VaR": 0.00781582305131534,
+        "ES": 0.011138550517469583,
+        "maximum_absolute_error": 0.0
+      },
+      {
+        "strategy": "C",
+        "level": 99,
+        "VaR": 0.012668852681999798,
+        "ES": 0.017078987476461034,
+        "maximum_absolute_error": 0.0
+      },
+      {
+        "strategy": "M",
+        "level": 95,
+        "VaR": 0.00907179106514,
+        "ES": 0.012642191401840775,
+        "maximum_absolute_error": 0.0
+      },
+      {
+        "strategy": "M",
+        "level": 99,
+        "VaR": 0.014668293270001742,
+        "ES": 0.018993294405194122,
+        "maximum_absolute_error": 0.0
+      }
+    ],
+    "maximum_absolute_error": 3.469446951953614e-18,
+    "method": "sorted losses, inverse empirical CDF VaR, exact fractional worst tail mass with math.fsum"
+  },
+  "existing_output_rerun": {
+    "exit_code": 1,
+    "existing_output_refused": true
+  },
+  "restrictions": {
+    "market_downloads": false,
+    "source_repository_imports": false,
+    "global_configuration_changes": false,
+    "source_edits": false
+  },
+  "resolved_defects": [
+    "Original built bundle left native_stata=not_requested; final release candidate correctly reports completed"
+  ],
+  "reusable_synthetic_command": "\"<environment-python>\" -m etf_backtest.stage9 --synthetic --output-dir \"<new-demo-folder>\" --stata \"<stata-binary>\" --stata-do \"<skill-directory>/assets/stata/tail_risk.do\"",
+  "reusable_frozen_archive_command": "\"<environment-python>\" -m etf_backtest.stage9 --phase7-archive \"<private-phase7.zip>\" --phase8-archive \"<private-phase8.zip>\" --output-dir \"<new-research-folder>\" --stata \"<stata-binary>\" --stata-do \"<skill-directory>/assets/stata/tail_risk.do\"",
+  "interpretation": "Synthetic results validate the software workflow, not market performance or momentum dominance. Own-tail losses and common-date comparisons remain distinct; no prospective observation was created."
+}

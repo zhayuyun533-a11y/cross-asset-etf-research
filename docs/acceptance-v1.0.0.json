@@ -1,0 +1,73 @@
+{
+  "schema": "etf-local-acceptance-v1",
+  "version": "1.0.0",
+  "status": "local_review_ready",
+  "published": false,
+  "pushed": false,
+  "tag_created": false,
+  "title": "Dynamic Portfolio Risk Management and Momentum Strategies across Market Regimes",
+  "chinese_title": "不同市场环境下的动态投资组合风险管理与动量策略研究",
+  "source_preservation": {
+    "original_worktree_head": "d9334f2",
+    "eight_stage_snapshot_head": "598493c",
+    "dirty_state_preserved": true,
+    "file_hashes_unchanged": 76,
+    "historical_archives_modified": false
+  },
+  "stage9": {
+    "status": "passed",
+    "scalar_checks": 64,
+    "native_stata": "completed",
+    "stata_version": "19.5",
+    "all_tail_scalar_checks": 160,
+    "tail_slots_checked": 160,
+    "daily_return_checks": 18112,
+    "max_abs_tail_error": 5.204170427930421e-17,
+    "max_abs_daily_error": 5.0306980803327406e-17,
+    "max_abs_performance_error": 4.547473508864641e-13,
+    "max_abs_same_day_error": 7.105427357601002e-15,
+    "stata_script_sha256": "5010e3d4f121e239ec18a1f91ed66734457e455be877bc6bad494f30789cf8dc",
+    "prior_trial_rechecked": 64,
+    "prior_trial_precision": "0.00001 percentage point"
+  },
+  "independent_standard_library": {
+    "status": "passed",
+    "algorithm": "standard-library sorting and fractional order-statistic weighting",
+    "scalar_checks": 64,
+    "max_abs_error": 1.0408340855860843e-16,
+    "script_sha256": "4d3d1e28123366247f66a1c3b722557371cc735386427dbf82515208cb822749"
+  },
+  "automated_tests": {
+    "full_native_suite": 368,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "seconds": 70.001
+  },
+  "research_scope": {
+    "capital_usd": 600,
+    "scenario": "Base / Whole",
+    "first_close": "2008-01-02",
+    "last_close": "2025-12-31",
+    "closes": 4529,
+    "daily_returns": 4528,
+    "months": 216,
+    "genuine_forward_months": 0,
+    "new_strategy": false,
+    "real_trades": false
+  },
+  "outputs": {
+    "full_report_pdf_pages": 9,
+    "executive_summary_pdf_pages": 1,
+    "privacy": "Explicit release allowlist; no private raw prices, full daily NAV, per-asset holdings or raw Stata logs"
+  },
+  "release_gate": "Local review complete; remote push, public release and a remote version tag require explicit user authorization.",
+  "skill_behavior": {
+    "status": "passed",
+    "zip_sha256": "5bc3e85bcbea7015ed444e1b1c51f4268a3fa3446c5bc2aba14defe1891ee713",
+    "native_stata": "completed",
+    "daily_return_checks": 6256,
+    "output_hashes_checked": 14,
+    "offline_dependency_resolution": "Existing exact dependencies reused; fresh wheelhouse resolution not tested"
+  }
+}
