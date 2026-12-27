@@ -1,0 +1,44 @@
+{
+  "title": "Dynamic Portfolio Risk Management and Momentum Strategies across Market Regimes",
+  "sample": "600 / Base / Whole; 2008\u20132025",
+  "status": "research_artifact",
+  "verification_status": "passed",
+  "source_archives": {
+    "phase7": "b9e4399c6d3fa1d6383fb9e040fe18f6d8a7a0bb34cff9fc01cada1331aa6aca",
+    "phase8": "a42e91b5b8e7a9634395d0d8efc42803c80e0230810d1b6314412fd16f2ed54a"
+  },
+  "inputs": {
+    "manifest.json": "80496826b7c646f5e6ad87f2a4a445d7f7a4fad880f47cb0e371e515784c3e1e",
+    "performance.csv": "3c7a9d438bbda8447cb8c89b4bbee6921175955bd0fba3582aa529ac930966f4",
+    "tail_summary.csv": "de6b6c0cd30a3ed10c94519d8886978e4c425455a0472718f7dd50d360941783",
+    "same_day_summary.csv": "00874796d0d2a7d2d8526e5b1d442c926abd13b620051e8b6b62c3762fc7bac1",
+    "same_day_floor.csv": "9939aea905206abb11918788d0a74e45377175e08f5adc1694288af431b0e6ea",
+    "regime_tail.csv": "2b110c366c5ad4e7a783e506f0a3093a3bbc2fc64055da7a09d0e1c21b31ea40",
+    "verification.json": "ec3112124c485d3a73d14f9fcceb4abf6bf49ce8c985aa89281f3622db0fb0d9"
+  },
+  "outputs": {
+    "research-report.md": "03300f2acece29bb68dc27640266999e5a34f5a16e92afa4ec99efaa369b1bb6",
+    "research-report.html": "e68f1df4a123afddf5682e0934fbf7938b6156261d607bd9bf1129b5f5105a68",
+    "executive-summary.md": "0997c111cac0b06a4c133eafd2387487df73aac4c5931641700c72ab6be7630d",
+    "executive-summary.html": "2c81c29b62643e7dcb2a85c973fd4c3e52c5edc4feb250331c45643a9c468232",
+    "assets/tail-risk-overview.svg": "a1b3975a7e55e22c0e62cc69e4351dd06edfccda20b4346332603adffed58298"
+  },
+  "raw_data_embedded": false,
+  "generated_only": true,
+  "remote_publication": "not_assessed",
+  "pdf_environment": {
+    "reportlab": "4.4.10",
+    "latin_font": "ReportArial",
+    "bold_font": "ReportArialBold",
+    "cjk_font": "ReportCJK",
+    "font_inputs": {
+      "regular": "525979822591a3447cfc49d943d6f7683508e25543407871c0ed8fed05fd2bd9",
+      "bold": "d72db21f9242aedd6b917d8549ad5921766b24d5f8d0becfda2ff4c620b3c2e0",
+      "cjk": "c2ce69631a8100d77e8174da0f719ceff8c6196b9b2abba35e8feb4114138cc5"
+    }
+  },
+  "pdfs": {
+    "research-report.pdf": "e01506e6fe2891f7e15b722858023082fb7c31e6ecdf084ba173dec1fa3a71c5",
+    "executive-summary.pdf": "b158886fe970e8a440d1ab0ec0b813dd77696365789457ef5979d8614b764f57"
+  }
+}

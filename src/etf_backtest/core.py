@@ -456,3 +456,60 @@ def drawdown_for_window(result, period, initial_capital=INITIAL_CAPITAL):
     if period in ("development", FULL_SAMPLE):
         peak = peak.clip(lower=base)
     return (nav / peak - 1).rename("Drawdown")
+
+
+def recovery_events(main_paths, period="holdout"):
+    rows = []
+    for strategy, path in main_paths.items():
+        drawdown = drawdown_for_window(path, period)
+        nav = path.loc[drawdown.index, "Close Value"]
+        trough = drawdown.idxmin()
+        max_drawdown = float(drawdown.at[trough])
+        if period == FULL_SAMPLE and max_drawdown == 0:
+            rows.append({
+                "Strategy": strategy,
+                "Peak": "",
+                "Trough": "",
+                "Recovery": "",
+                "Max Drawdown": max_drawdown,
+                "Peak Is Initial Capital": False,
+                "Recovery Status": "no_drawdown",
+                "Trough to Recovery (days)": None,
+                "Peak to Recovery (days)": None,
+            })
+            continue
+
+        peak = nav.loc[:trough].idxmax()
+        peak_value = nav.at[peak]
+        initial_peak = period == FULL_SAMPLE and peak_value < INITIAL_CAPITAL
+        if initial_peak:
+            peak = nav.index[0]
+            peak_value = INITIAL_CAPITAL
+        elif period == FULL_SAMPLE:
+            # A decline after a repeated high begins at the last such high.
+            before_trough = nav.loc[:trough]
+            peak = before_trough.index[before_trough.eq(peak_value)][-1]
+        recovered = nav.loc[trough:]
+        recovered = recovered[recovered >= peak_value]
+        recovery = recovered.index.min()
+        row = {
+            "Strategy": strategy,
+            "Peak": peak.date().isoformat(),
+            "Trough": trough.date().isoformat(),
+            "Recovery": recovery.date().isoformat() if pd.notna(recovery) else "",
+            "Max Drawdown": max_drawdown,
+        }
+        if period == FULL_SAMPLE:
+            has_recovered = pd.notna(recovery)
+            row.update({
+                "Peak Is Initial Capital": bool(initial_peak),
+                "Recovery Status": "recovered" if has_recovered else "unrecovered",
+                "Trough to Recovery (days)": (recovery - trough).days if has_recovered else None,
+                "Peak to Recovery (days)": (recovery - peak).days if has_recovered else None,
+            })
+        rows.append(row)
+    events = pd.DataFrame(rows)
+    if period == FULL_SAMPLE:
+        duration_columns = ["Trough to Recovery (days)", "Peak to Recovery (days)"]
+        events[duration_columns] = events[duration_columns].astype("Int64")
+    return events

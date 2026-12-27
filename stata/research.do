@@ -63,16 +63,17 @@ foreach strategy in E M {
         quietly summarize __index if __drawdown == __depth, meanonly
         local trough = r(min)
         quietly summarize NAV if __index <= `trough', meanonly
-        local peakvalue = max(`capital', r(max))
+        * Keep the exact double for equality tests. Macro text can round the peak.
+        scalar __peakvalue = max(`capital', r(max))
         local initialpeak = r(max) < `capital'
         local peak = 1
         if !`initialpeak' {
-            quietly summarize __index if __index <= `trough' & NAV == `peakvalue', meanonly
+            quietly summarize __index if __index <= `trough' & NAV == __peakvalue, meanonly
             local peak = r(max)
         }
         local peakdate = string(__date[`peak'], "%tdCCYY-NN-DD")
         local troughdate = string(__date[`trough'], "%tdCCYY-NN-DD")
-        quietly summarize __index if __index >= `trough' & NAV >= `peakvalue', meanonly
+        quietly summarize __index if __index >= `trough' & NAV >= __peakvalue, meanonly
         if r(N) > 0 {
             local recovered = r(min)
             local recoverydate = string(__date[`recovered'], "%tdCCYY-NN-DD")

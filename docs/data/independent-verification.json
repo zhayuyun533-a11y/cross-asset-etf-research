@@ -1,0 +1,7 @@
+{
+  "status": "passed",
+  "algorithm": "standard-library sorting and fractional order-statistic weighting",
+  "scalar_checks": 64,
+  "max_abs_error": 1.0408340855860843e-16,
+  "script_sha256": "4d3d1e28123366247f66a1c3b722557371cc735386427dbf82515208cb822749"
+}

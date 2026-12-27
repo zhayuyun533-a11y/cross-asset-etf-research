@@ -6,13 +6,16 @@ import json
 import math
 from pathlib import Path
 import platform
+import shutil
 import sys
 from tempfile import TemporaryDirectory
 
 import numpy as np
 import pandas as pd
 
-from . import __version__
+from . import __version__, stata_export
+from .decomposition import add_control_exports
+from .exposure import add_exposure_exports
 from .compare import _parse_month, prepare_comparison
 from .core import (
     FULL_SAMPLE,
@@ -24,6 +27,7 @@ from .core import (
     drawdown_for_window,
     load_development_targets,
     load_prices,
+    recovery_events,
     run_backtest,
     summarize_window,
 )
@@ -53,67 +57,10 @@ def input_record(path):
     return {"name": path.name, "sha256": sha256(path.read_bytes()).hexdigest()}
 
 
-def recovery_events(main_paths, period="holdout"):
-    rows = []
-    for strategy, path in main_paths.items():
-        drawdown = drawdown_for_window(path, period)
-        nav = path.loc[drawdown.index, "Close Value"]
-        trough = drawdown.idxmin()
-        max_drawdown = float(drawdown.at[trough])
-        if period == FULL_SAMPLE and max_drawdown == 0:
-            rows.append({
-                "Strategy": strategy,
-                "Peak": "",
-                "Trough": "",
-                "Recovery": "",
-                "Max Drawdown": max_drawdown,
-                "Peak Is Initial Capital": False,
-                "Recovery Status": "no_drawdown",
-                "Trough to Recovery (days)": None,
-                "Peak to Recovery (days)": None,
-            })
-            continue
-
-        peak = nav.loc[:trough].idxmax()
-        peak_value = nav.at[peak]
-        initial_peak = period == FULL_SAMPLE and peak_value < INITIAL_CAPITAL
-        if initial_peak:
-            peak = nav.index[0]
-            peak_value = INITIAL_CAPITAL
-        elif period == FULL_SAMPLE:
-            # A decline after a repeated high begins at the last such high.
-            before_trough = nav.loc[:trough]
-            peak = before_trough.index[before_trough.eq(peak_value)][-1]
-        recovered = nav.loc[trough:]
-        recovered = recovered[recovered >= peak_value]
-        recovery = recovered.index.min()
-        row = {
-            "Strategy": strategy,
-            "Peak": peak.date().isoformat(),
-            "Trough": trough.date().isoformat(),
-            "Recovery": recovery.date().isoformat() if pd.notna(recovery) else "",
-            "Max Drawdown": max_drawdown,
-        }
-        if period == FULL_SAMPLE:
-            has_recovered = pd.notna(recovery)
-            row.update({
-                "Peak Is Initial Capital": bool(initial_peak),
-                "Recovery Status": "recovered" if has_recovered else "unrecovered",
-                "Trough to Recovery (days)": (recovery - trough).days if has_recovered else None,
-                "Peak to Recovery (days)": (recovery - peak).days if has_recovered else None,
-            })
-        rows.append(row)
-    events = pd.DataFrame(rows)
-    if period == FULL_SAMPLE:
-        duration_columns = ["Trough to Recovery (days)", "Peak to Recovery (days)"]
-        events[duration_columns] = events[duration_columns].astype("Int64")
-    return events
-
-
-def _calculate_scenarios(run_prices, targets, periods, tickers=TICKERS, *, requested_fee=None):
+def _calculate_scenarios(run_prices, targets, periods, tickers=TICKERS, *, requested_fee=None, export_stata=False):
     performance_rows = []
     sensitivity_rows = []
-    reported_paths = {MAIN_COST_BP: {}}
+    reported_paths = {bp: {} for bp in (COSTS_BP if export_stata else (MAIN_COST_BP,))}
     if requested_fee is not None:
         reported_paths.setdefault(requested_fee, {})
     rates = sorted(set(COSTS_BP).union(reported_paths))
@@ -173,7 +120,8 @@ def _check_stable_inputs(paths, fingerprints):
         raise ValueError("An input file changed while it was being read. Use stable snapshots.")
 
 
-def calculate(prices_path, dev_e_path, dev_m_path, input_kind):
+def calculate(prices_path, dev_e_path, dev_m_path, input_kind, *, export_stata=False, decompose=False, exposure=False):
+    decompose = decompose or exposure
     paths = {"prices": prices_path, "dev_e": dev_e_path, "dev_m": dev_m_path}
     fingerprints = {key: input_record(path) for key, path in paths.items()}
     prices = load_prices(prices_path)
@@ -181,7 +129,9 @@ def calculate(prices_path, dev_e_path, dev_m_path, input_kind):
     development_m = load_development_targets(dev_m_path, prices, "M")
     targets = build_targets(prices, development_e, development_m)
     run_prices = prices.loc["2008":"2025"]
-    performance, sensitivity, paths_by_fee = _calculate_scenarios(run_prices, targets, PERIODS)
+    performance, sensitivity, paths_by_fee = _calculate_scenarios(
+        run_prices, targets, PERIODS, export_stata=export_stata or decompose,
+    )
     main_paths = paths_by_fee[MAIN_COST_BP]
     _check_stable_inputs(paths, fingerprints)
     manifest = _run_metadata(
@@ -195,6 +145,13 @@ def calculate(prices_path, dev_e_path, dev_m_path, input_kind):
         "holdout_drawdowns.csv": _drawdowns(main_paths, "holdout"),
         "holdout_drawdown_events.csv": recovery_events(main_paths),
     }
+    if export_stata or decompose:
+        stata_export.add_exports(tables, manifest, paths_by_fee)
+    if decompose:
+        add_control_exports(tables, manifest, run_prices, targets, paths_by_fee)
+    if exposure:
+        add_exposure_exports(tables, manifest, prices_path, run_prices)
+        _check_stable_inputs(paths, fingerprints)
     return tables, manifest
 
 
@@ -226,8 +183,9 @@ def _read_price_provenance(path, price_hash, tickers, input_kind):
 
 def calculate_comparison(
     prices_path, tickers, start, end, input_kind, provenance_path=None, *,
-    requested_fee=None, verify_us_calendar=False,
+    requested_fee=None, verify_us_calendar=False, export_stata=False, decompose=False, exposure=False,
 ):
+    decompose = decompose or exposure
     if requested_fee is not None:
         requested_fee = _fee_bp(requested_fee)
     if verify_us_calendar and input_kind != "historical":
@@ -250,6 +208,7 @@ def calculate_comparison(
     with np.errstate(over="ignore", invalid="ignore", divide="ignore"):
         performance, sensitivity, paths_by_fee = _calculate_scenarios(
             run_prices, targets, (FULL_SAMPLE,), tickers, requested_fee=requested_fee,
+            export_stata=export_stata or decompose,
         )
     main_paths = paths_by_fee[MAIN_COST_BP]
     _check_stable_inputs(paths, fingerprints)
@@ -300,12 +259,19 @@ def calculate_comparison(
         manifest["costs_bp"] = sensitivity["Cost (bp)"].tolist()
         summary = sensitivity.set_index("Cost (bp)")
         comparisons = []
-        for bp, paths_for_rate in paths_by_fee.items():
-            events = recovery_events(paths_for_rate, FULL_SAMPLE)
+        for bp in dict.fromkeys((MAIN_COST_BP, requested_fee)):
+            events = recovery_events(paths_by_fee[bp], FULL_SAMPLE)
             events.insert(0, "Cost (bp)", bp)
             events.insert(2, "CAGR", events["Strategy"].map(summary.loc[bp, ["E", "M"]]))
             comparisons.append(events)
         tables["fee_comparison.csv"] = pd.concat(comparisons, ignore_index=True)
+    if export_stata or decompose:
+        stata_export.add_exports(tables, manifest, paths_by_fee)
+    if decompose:
+        add_control_exports(tables, manifest, run_prices, targets, paths_by_fee)
+    if exposure:
+        add_exposure_exports(tables, manifest, prices_path, run_prices)
+        _check_stable_inputs(paths, fingerprints)
     return tables, manifest
 
 
@@ -314,7 +280,13 @@ def write_outputs(output_dir, tables, manifest):
     with TemporaryDirectory(prefix=".etf-run-", dir=output_dir.parent) as work:
         staged = Path(work)
         for name, table in tables.items():
-            table.to_csv(staged / name, index=table.index.name == "Date")
+            target = staged / name
+            if not target.resolve().is_relative_to(staged.resolve()):
+                raise ValueError("Output must remain within the staging directory")
+            target.parent.mkdir(parents=True, exist_ok=True)
+            table.to_csv(target, index=table.index.name == "Date")
+        if "stata_inputs" in manifest:
+            stata_export.write_manifests(staged, manifest)
         (staged / "run_manifest.json").write_text(
             json.dumps(manifest, indent=2, allow_nan=False) + "\n", encoding="utf-8"
         )
@@ -327,7 +299,10 @@ def write_outputs(output_dir, tables, manifest):
                 written.append(destination)
         except OSError:
             for destination in written:
-                destination.unlink(missing_ok=True)
+                if destination.is_dir() and not destination.is_symlink():
+                    shutil.rmtree(destination)
+                else:
+                    destination.unlink(missing_ok=True)
             output_dir.rmdir()
             raise
 
@@ -397,6 +372,18 @@ def main(argv=None):
         parser.add_argument("--dev-e", type=Path, required=True)
         parser.add_argument("--dev-m", type=Path, required=True)
     parser.add_argument(
+        "--export-stata", action="store_true",
+        help="Write compatible E/M Stata inputs for each fee under stata_inputs/ (no Stata required).",
+    )
+    parser.add_argument(
+        "--decompose", action="store_true",
+        help="Add a cash-matched C portfolio and export all fee paths for Stata decomposition.",
+    )
+    parser.add_argument(
+        "--exposure", action="store_true",
+        help="Include C and a matched SPY/IEF/GLD panel for direct Stata regression.",
+    )
+    parser.add_argument(
         "--output-dir", type=Path, required=True,
         help="New report directory; must not already exist.",
     )
@@ -415,9 +402,13 @@ def main(argv=None):
             tables, manifest = calculate_comparison(
                 args.prices, tuple(args.tickers), args.start, args.end, args.input_kind,
                 args.provenance, requested_fee=args.fee_bp, verify_us_calendar=args.verify_us_calendar,
+                export_stata=args.export_stata, decompose=args.decompose, exposure=args.exposure,
             )
         else:
-            tables, manifest = calculate(args.prices, args.dev_e, args.dev_m, args.input_kind)
+            tables, manifest = calculate(
+                args.prices, args.dev_e, args.dev_m, args.input_kind,
+                export_stata=args.export_stata, decompose=args.decompose, exposure=args.exposure,
+            )
         write_outputs(args.output_dir, tables, manifest)
     except (OSError, ValueError, RuntimeError) as error:
         print(f"etf-backtest: {error}", file=sys.stderr)
@@ -427,4 +418,12 @@ def main(argv=None):
     else:
         print(f"Saved {args.input_kind} results to {args.output_dir}")
         print("Metrics are decimal fractions. Main fee is 10 bp.")
+    if args.exposure:
+        missing = manifest["exposure"]["missing"]
+        if missing:
+            print("Regression unavailable. Missing proxies: " + ", ".join(missing))
+        elif manifest["execution_dates"]["E"] - 1 < 36:
+            print("Regression unavailable. Fewer than 36 complete months after inception.")
+    if args.export_stata or args.decompose or args.exposure:
+        print(f"Stata inputs only (not yet verified): {args.output_dir.resolve() / 'stata_inputs'}")
     return 0

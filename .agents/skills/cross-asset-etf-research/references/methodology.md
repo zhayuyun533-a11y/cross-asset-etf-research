@@ -1,6 +1,6 @@
 # Archived 600-unit Python research protocol
 
-Keep archived figures labeled with this protocol and its original snapshot. New basket comparisons use [price-only comparison](price-only.md).
+This reference describes the original six-ETF archive and its continuous investment path. Keep archived figures labelled with this protocol and its original snapshot.
 
 The engine fixes a six ETF universe in the order DBC, EFA, GLD, IEF, SPY and VNQ, with Cash as the remaining balance. The protocol version is six-etf-em-2008-2025-v1.
 

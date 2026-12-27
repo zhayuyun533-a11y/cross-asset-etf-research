@@ -1,6 +1,6 @@
 # Compare a new ETF basket with Python
 
-Use the Python engine for new comparisons. `performance.csv` reports the main 10 bp fee; `--fee-bp` adds a requested fee to the sensitivity and recovery comparison. Initial capital is fixed at 600 cash units.
+Use the Python comparison workflow for a new basket and historical interval. The main `performance.csv` table uses 10 bp per side; a requested fee also produces `fee_comparison.csv`.
 
 Use one daily adjusted-close CSV with `Date`, `Ticker` and `Adj Close`, with ISO dates and finite positive prices. Each ETF needs one record per required session. For historical data, confirm US listings and USD quotes from the source and preserve the price snapshot and provenance. See [market data](market-data.md).
 

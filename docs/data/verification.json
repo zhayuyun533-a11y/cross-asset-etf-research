@@ -1,0 +1,16 @@
+{
+  "status": "passed",
+  "scalar_checks": 64,
+  "native_stata": "completed",
+  "stata_version": "19.5",
+  "all_tail_scalar_checks": 160,
+  "tail_slots_checked": 160,
+  "daily_return_checks": 18112,
+  "max_abs_tail_error": 5.204170427930421e-17,
+  "max_abs_daily_error": 5.0306980803327406e-17,
+  "max_abs_performance_error": 4.547473508864641e-13,
+  "max_abs_same_day_error": 7.105427357601002e-15,
+  "stata_script_sha256": "5010e3d4f121e239ec18a1f91ed66734457e455be877bc6bad494f30789cf8dc",
+  "prior_trial_rechecked": 64,
+  "prior_trial_precision": "0.00001 percentage point"
+}
