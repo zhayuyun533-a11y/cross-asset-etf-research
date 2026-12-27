@@ -4,49 +4,64 @@
 
 不同市场环境下的动态投资组合风险管理与动量策略研究
 
-Version 1.0.0 provides the Python research workflow and an installable Codex Skill. Native Stata replication uses the user's licensed Stata 19+ installation; it is optional for generating and reading Python results. The [dated local acceptance record](acceptance-v1.0.0.md) preserves the checks performed before publication and does not describe the repository's current publication status.
+Read the [research report](research-report.md) or [one-page summary](executive-summary.md) without installing software. The [v1.0.0 release](https://github.com/zhayuyun533-a11y/cross-asset-etf-research/releases/tag/v1.0.0) also includes PDFs and an offline report ZIP.
 
-## Source checkout
+Choose either the downloadable Skill route or the source route below. Both require Python 3.11 or newer for execution. Native Stata replication is optional and requires the user's licensed Stata 19+ installation. The [dated local acceptance record](acceptance-v1.0.0.md) preserves prepublication checks; it is not the current release status.
 
-Use Python 3.11 or newer and a fresh virtual environment in the repository root:
+## Install the downloadable Codex Skill
 
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -e '.[test]'
-.venv/bin/python -m etf_backtest.stage9 --synthetic --output-dir runs/tail-demo
-```
-
-On Windows replace `.venv/bin/python` with `.venv/Scripts/python.exe`. The first installation needs a package index or a prepared wheel directory compatible with the interpreter and platform. The pinned dependencies are in `pyproject.toml`. After installation the examples run offline. Each output directory must be new.
-
-The synthetic four-portfolio example verifies the data-to-risk workflow. Its numbers are fictional and are not research findings. The earlier adjusted-price E/M example remains available:
-
-```bash
-.venv/bin/python -m etf_backtest.demo runs/price-demo --export-stata
-.venv/bin/python -m pytest -q
-```
-
-## Portable Codex Skill
-
-Build the code-and-instructions bundle from the reviewed source:
-
-```bash
-python3 tools/build_skill_bundle.py dist/skill-v1
-```
-
-The destination's parent (`dist/` here) must already exist, and the destination itself must be new. The builder produces a complete `cross-asset-etf-research/` directory plus a ZIP of the same name. Its explicit allowlist includes the Python engine, current Stata scripts and research references. `MANIFEST.json` records every included file's SHA-256 and size. Fixed ZIP metadata and file ordering make repeated builds of identical content byte-for-byte reproducible.
-
-Extract the complete directory into the receiving project's `.agents/skills/`. Preserve `assets`, `references`, `scripts` and `agents`; copying only `SKILL.md` is insufficient. Reopen the project so Codex can discover it. To install its included Python engine into a fresh environment:
+1. [Download the complete v1.0.0 Skill ZIP](https://github.com/zhayuyun533-a11y/cross-asset-etf-research/releases/download/v1.0.0/cross-asset-etf-research-v1.0.0-skill.zip).
+2. In the project where you want to use it, create `.agents/skills/` and extract the ZIP there. The result must be `.agents/skills/cross-asset-etf-research/SKILL.md`, with `assets`, `references`, `scripts` and `agents` beside it. Avoid an extra nested `cross-asset-etf-research/` folder; copying only `SKILL.md` is insufficient.
+3. Open a terminal in that receiving project's root, use a fresh environment name, and run:
 
 ```bash
 python3 .agents/skills/cross-asset-etf-research/scripts/setup_runtime.py .venv
 .venv/bin/python -m etf_backtest.stage9 --synthetic --output-dir runs/installed-demo
 ```
 
-The helper prints the exact interpreter path to use. Compatible local wheels can be selected through `PIP_NO_INDEX=1` and `PIP_FIND_LINKS`; see the bundled [runtime reference](../.agents/skills/cross-asset-etf-research/references/runtime.md). Stata scripts remain under the installed Skill's `assets/stata/`, separate from the pip-installed Python package.
+The helper prints the exact interpreter path to use. On Windows, replace `.venv/bin/python` with `.venv/Scripts/python.exe`. The first installation needs a package index or compatible local wheels. The helper creates an isolated environment and installs the included engine; it does not require a clone of the source repository.
 
-A useful Codex request is:
+Open `runs/installed-demo/performance.csv` and `tail_summary.csv` to inspect the fictional results. `verification.json` reports `python_only` when Stata was not requested; that is an intentional Python-only run, not a failed Stata check. These synthetic accounts test the software and are not observed ETF performance.
+
+Reopen the receiving project in Codex so it can discover the Skill. A useful request is:
 
 > Use $cross-asset-etf-research to run the four-portfolio synthetic example, explain the return, drawdown and historical VaR/ES tradeoffs, and show the verification status and result files.
+
+Stata scripts remain in the Skill's `assets/stata/`, separate from the installed Python package. Compatible offline wheels can be selected with `PIP_NO_INDEX=1` and `PIP_FIND_LINKS`; see the [runtime reference](../.agents/skills/cross-asset-etf-research/references/runtime.md).
+
+## Reproduce from source
+
+Clone the public repository, enter its root, and create a fresh environment:
+
+```bash
+git clone https://github.com/zhayuyun533-a11y/cross-asset-etf-research.git
+cd cross-asset-etf-research
+python3 -m venv .venv
+.venv/bin/python -m pip install -e '.[test]'
+.venv/bin/python -m etf_backtest.stage9 --synthetic --output-dir runs/tail-demo
+.venv/bin/python -m pytest -q
+```
+
+Alternatively, extract the source ZIP and open the folder containing `pyproject.toml`; start at the virtual-environment command. On Windows use `.venv/Scripts/python.exe`. The pinned core versions are in `pyproject.toml`. After dependencies are installed, synthetic runs need no market download. Every output directory must be new. Checks requiring licensed Stata are skipped when it is unavailable.
+
+The separate adjusted-price E/M example is also public and synthetic:
+
+```bash
+.venv/bin/python -m etf_backtest.demo runs/price-demo --export-stata
+```
+
+Public visitors can reproduce these software examples and inspect the published aggregate results. Exact reproduction of the original historical daily account and its tail estimates requires the privately held source archives described below.
+
+## Build a Skill from source (optional)
+
+This is for maintainers who want to rebuild the ZIP. It is unnecessary when installing the published download.
+
+```bash
+python3 -c "from pathlib import Path; Path('dist').mkdir(exist_ok=True)"
+python3 tools/build_skill_bundle.py dist/skill-v1
+```
+
+The destination `dist/skill-v1` must be new. The builder produces the complete Skill directory and matching ZIP. `MANIFEST.json` records each included file's SHA-256 and size; fixed ZIP metadata makes repeated builds of identical content reproducible. Its allowlist excludes raw prices and private ledgers.
 
 ## Private historical replay
 

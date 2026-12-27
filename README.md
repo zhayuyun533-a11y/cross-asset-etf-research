@@ -12,6 +12,8 @@ A reproducible Python and Stata study of the return–risk trade-offs of cross-a
 
 [Research report](docs/research-report.md) · [Report PDF](docs/research-report.pdf) · [One-page summary](docs/executive-summary.md) ([PDF](docs/executive-summary.pdf)) · [Download Codex Skill](cross-asset-etf-research.zip?raw=1) · [Installation](docs/installation.md)
 
+Read the reports without installing Python or Stata. [The v1.0.0 release](https://github.com/zhayuyun533-a11y/cross-asset-etf-research/releases/tag/v1.0.0) also provides offline reports, source, the Skill and checksums.
+
 **v1.0.0 research materials:** source code, derived results, English reports and an installable Codex Skill. [Release notes](docs/release-notes-v1.0.0.md) document the completed scope and verification. All account results are historical simulations.
 
 ## The research question
@@ -48,16 +50,18 @@ The full report separates the whole-share account from the earlier adjusted-pric
 
 ## Run a synthetic example
 
-Use Python 3.11+ from the repository root. Installation may need network access; subsequent synthetic runs use no market download.
+Use Python 3.11+ and Git. The commands below clone the public repository and enter its root before installation. If you already downloaded and extracted the source ZIP, open the folder containing `pyproject.toml` and start at the virtual-environment command. Installation may need network access; subsequent synthetic runs use no market download.
 
 ```bash
+git clone https://github.com/zhayuyun533-a11y/cross-asset-etf-research.git
+cd cross-asset-etf-research
 python3 -m venv .venv
 .venv/bin/python -m pip install -e ".[test]"
 .venv/bin/python -m etf_backtest.stage9 --synthetic --output-dir runs/tail-demo
 .venv/bin/python -m pytest -q
 ```
 
-Use a fresh output directory for every run. On Windows, replace `.venv/bin/python` with `.venv/Scripts/python.exe`. Synthetic results test the workflow and do not represent observed ETF performance.
+Use a fresh output directory for every run. On Windows, replace `.venv/bin/python` with `.venv/Scripts/python.exe`. Synthetic results test the workflow and do not represent observed ETF performance. The [visitor installation check](docs/visitor-validation.json) records fresh public-download installation, source tests and synthetic reproduction.
 
 ## Reproduce the frozen four-portfolio study
 
