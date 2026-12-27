@@ -1,0 +1,34 @@
+{
+  "schema": "etf-publication-validation-v1",
+  "version": "1.0.0",
+  "date": "2026-12-27",
+  "upstream_before_update": "e094a5d995b133cbba9320629adb52773eace411",
+  "automated_tests": {
+    "passed": 370,
+    "failed": 0,
+    "errors": 0,
+    "skipped": 0
+  },
+  "native_historical_run": {
+    "status": "passed",
+    "scalar_checks": 64,
+    "native_stata": "completed",
+    "stata_version": "19.5",
+    "all_tail_scalar_checks": 160,
+    "tail_slots_checked": 160,
+    "daily_return_checks": 18112,
+    "max_abs_tail_error": 5.204170427930421e-17,
+    "max_abs_daily_error": 5.0306980803327406e-17,
+    "max_abs_performance_error": 4.547473508864641e-13,
+    "max_abs_same_day_error": 7.105427357601002e-15,
+    "stata_script_sha256": "5010e3d4f121e239ec18a1f91ed66734457e455be877bc6bad494f30789cf8dc",
+    "prior_trial_rechecked": 64,
+    "prior_trial_precision": "0.00001 percentage point"
+  },
+  "skill_zip_sha256": "880be52dabca057c1b86c38f921260fbe8343f4c695ed00f283f2c2c5b8a8081",
+  "publication_content": "source, derived aggregate tables, English reports and independently evaluated Skill",
+  "private_data_included": false,
+  "genuine_forward_months": 0,
+  "windows_validation": "batch command argument regression; actual licensed runtime tested on macOS",
+  "generator_scope": "This receipt describes completed checks; GitHub commit and CI state must be read from the repository."
+}
