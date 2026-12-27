@@ -22,7 +22,8 @@ DOCS=('research-report.md','research-report.html','research-report.pdf',
       'resume-project.md','release-notes-v1.0.0.md','installation.md','stata-guide.md',
       'case-study.md','holdout-drawdown.png','phase8.md','phase8.pdf','phase8_monthly.csv',
       'report-manifest.json','acceptance-v1.0.0.md','acceptance-v1.0.0.json',
-      'skill-behavior-verification.json')
+      'skill-behavior-verification.json','skill-behavior-local-2026-12-27.json',
+      'publication-validation.json')
 DERIVED=('performance.csv','tail_summary.csv','regime_tail.csv','same_day_summary.csv',
          'same_day_floor.csv','extreme_days.csv','prior_trial_recheck.csv','stata_tail.csv',
          'stata_same_day.csv','stata_performance.csv','verification.json',
