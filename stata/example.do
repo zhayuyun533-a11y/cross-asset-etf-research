@@ -4,11 +4,11 @@ set more off
 args inputdir outputdir initialcapital
 
 * Recommended production entry: stata/run.py. It snapshots derived inputs,
-* verifies results against supplied reference tables, and records file hashes.
+* verifies results against the supplied reference tables, and records file hashes.
 * This direct teaching entry illustrates the native calculations independently.
 *
-* Prepare the portfolio CSV schema described in docs/stata-guide.md, then in Stata:
-* do "stata/example.do" "runs/demo" "runs/demo/stata-native" 10000
+* First run python3 -m etf_backtest.demo runs/demo --export-stata
+* do "stata/example.do" "runs/demo/results/stata_inputs/fee_10bp" "runs/demo/stata-native" 600
 * The output directory must not exist. Parent directories must already exist.
 * Use the initial capital in the input manifest, not a new capital assumption.
 if `"`inputdir'"' == "" | `"`outputdir'"' == "" | `"`initialcapital'"' == "" {
