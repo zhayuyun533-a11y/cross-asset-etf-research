@@ -1,55 +1,36 @@
-# 可选的 Stata 组合 CSV 分析
+# Optional local Stata
 
-此模块读取已经准备好的组合净值与月收益，独立计算收益、风险、恢复事件及同月 M−E 收益差。需要本机有效的 Stata 19 或更新版本许可，Python 入口还需 NumPy 和 pandas。普通 Python 回测不依赖 Stata。
+For the four original whole-share accounts and daily VaR/ES, use the integrated stage 9 command described in [tail-risk workflow](tail-risk.md). It retains E/F/C/M identities and derives daily returns from NAV independently in Stata. The two-strategy and C-decomposition interfaces below remain separate adjusted-price workflows; do not relabel their outputs as four-account execution results.
 
-## 输入要求
+Use the project Python interpreter. Add `--export-stata` to the comparison, archived replay or offline demo without changing any dates, input files, tickers or fees. This writes E/M tables for all preset fees and the optional requested fee. Export requires no Stata. For an old report, rerun from the same frozen input and settings into a new directory. A summary alone cannot recover daily NAV or costs.
 
-`--input-dir` 目录需要以下五个文件，E / M 使用相同日期与资金口径：
-
-| 文件 | 必需字段 |
-| --- | --- |
-| `portfolio_daily.csv` | `Strategy, Date, NAV, DailyReturn, Cost` |
-| `monthly_returns.csv` | `Strategy, Period, StartDate, EndDate, StartValue, EndValue, Return` |
-| `summary.csv` | `Strategy, InitialCapital, TotalReturn, CAGR, Volatility, MaxDrawdown, FinalValue, FeeBP` |
-| `recovery.csv` | `Strategy, Peak, Trough, Recovery, MaxDrawdown, RecoveryStatus, TroughToRecoveryDays, PeakToRecoveryDays, OngoingDays, PeakIsInitialCapital` |
-| `manifest.json` | `currency: "USD"`、`input_kind: "historical"` 或 `"synthetic"`、正数 `initial_capital`、非负 `fee_bp` |
-
-日期用 `YYYY-MM-DD`，月份用 `YYYY-MM`，收益为小数。日收益从原始初始资金或前一日净值计算；首行包含建仓费用，波动率排除首行。月收益以首月初始资金或前月末净值为起点，包含该月全部损益。月度记录必须连续、配对，不能补造缺失月份。
-
-`summary.csv` 每组一行，`recovery.csv` 每组一行。恢复状态使用 `recovered`、`unrecovered` 或 `no_drawdown`；没有恢复日时留空。`PeakIsInitialCapital` 表明高点是否来自扣费前初始资金。
-
-Python 默认生成的 `performance.csv`、`drawdown_events.csv` 和 `run_manifest.json` **与这里的输入格式不同**；当前不提供从默认结果目录到该格式的自动转换。只在已有合规组合数据及参考指标时运行，不能通过改文件名代替准备和核验。
-
-## 执行
-
-在仓库根目录，用安装本项目依赖的 Python 执行：
+Use the repository's `stata/` or installed `assets/stata/`. Verification requires the user's licensed Stata 19+ runtime. For the offline example, choose fresh directories and run
 
 ```bash
-python stata/run.py --input-dir local-data/portfolio \
-  --output-dir runs/stata-check --stata /absolute/path/to/stata
+"<environment-python>" -m etf_backtest.demo runs/demo --export-stata
+"<environment-python>" "<stata-directory>/run.py" --run-dir runs/demo/results --output-dir runs/verified
 ```
 
-也可用 `ETF_STATA` 指定可执行文件，或让入口尝试本机发现。输出目录必须是新目录。入口冻结输入、记录 SHA-256，检查文件是否在运行期间变化，再将 Stata 计算结果与参考指标及恢复表核对。失败时不发布成功结果。
+For a real comparison, pass the folder containing run_manifest.json as --run-dir. For a single fee, use --input-dir with the relevant stata_inputs/fee_10bp directory or another entry listed in the manifest. Independent five-file inputs are still supported. Set --stata to the executable path when auto-discovery fails.
 
-直接学习 `.do` 计算时，可在仓库根目录的 Stata 中运行：
+Check the batch status in stata_batch.json and each selected fee's stata_manifest.json verification status. Inspect the corresponding audit and recovery outputs. Preserve hashes, original input kind, USD capital, and actual first and last dates. Never label export alone as verified. Keep raw logs, private paths and licence information local.
 
-```stata
-do "stata/example.do" "local-data/portfolio" "runs/stata-native" 600
-```
+Inference concerns the arithmetic mean of same-month M minus E. Use HAC lag 6 as primary, 3 and 12 as sensitivity checks. Require 24 consecutive paired months for inference. Identify constant differences, short history and examined historical intervals explicitly. Do not treat overlapping windows as independent or interpret monthly mean differences as differences in CAGR.
 
-最后的资金参数必须与输入数据一致。直接入口的上级目录需已存在；它演示计算，不执行 Python 入口的指纹与参考表核对。独立 Skill 包使用 `assets/stata/` 中的实际路径；直接教学入口请从仓库根目录运行。
+The three-proxy factor_run.py still needs separately prepared market-panel, coefficient and diagnostic tables. Proxy coefficients are sensitivities and raw-return intercepts do not establish risk-adjusted alpha.
 
-## 读结果
+## Cash-matched comparison
 
-| 文件 | 内容 |
-| --- | --- |
-| `stata_audit.csv` | 独立重算累计收益、CAGR、波动率、最大回撤、费用与期末净值 |
-| `stata_recovery.csv` | 两组各自的峰、谷、恢复日期和时长 |
-| `stata_monthly_pairs.csv` | 同月 E、M 和 M−E 收益 |
-| `stata_inference.csv` | 固定 Newey–West 6 阶主结果及 3 / 12 阶敏感性 |
-| `stata_subperiods.csv` | 已查看历史阶段的描述统计 |
-| `stata_runtime.csv`、`stata_manifest.json` | 运行版本、设置及输入输出指纹 |
+For selection versus exposure questions use `--decompose` on the demo, comparison or archive command. It also enables the E/M export. Run the same Stata entry. Check verification.control equals matched, then read stata_decomposition.csv (Primary=1) and stata_control_audit.csv. In stata_decomposition_monthly.csv the raw returns use fractions and the nine gap columns already use percentage points.
 
-平均的对象是同月 M−E 的算术收益差，不是 CAGR 差或因果收益。至少 24 个连续完整月才进行区间推断；短样本和常数差值保留明确状态。不根据显著性挑选滞后阶数，不将重叠窗口当作独立样本。
+C allocates M's target invested fraction equally to all selected universe members at each execution, with its own fees and drift. CE estimates the change associated with time-varying exposure and costs, MC the additional difference associated with screening and costs. ME = CE + MC and Net = LossSaved − GainForgone each month. Use all months when averaging. Report interval uncertainty, period and fee. Do not attribute maximum drawdown or CAGR using the arithmetic decomposition. Historical periods have already been examined.
 
-原始运行日志和软件许可留在本地；本项目不分发 Stata 软件、账号或激活信息。
+## Paired report and direct market estimates
+
+After a passed cash-matched batch, run `do "stata/report.do" "verified" "report" 10` in Stata with the actual batch path, a new destination and the selected fee in bp. The installed path is `assets/stata/report.do`. Review performance.csv (percent and USD), paired.csv (primary lag, percentage points per month), paired.png and sensitivity.csv (available fees and lags). Do not reconstruct an interval for the difference from separate portfolio intervals.
+
+Use `--exposure` to include cash matching and run direct estimates from the same frozen prices. This needs SPY, IEF and GLD on the same calendar. Do not add them to the investment basket. Omit the initial partial month only. Check verification.exposure equals checked, then inspect Status for each model in stata_exposure_coefficients.csv and stata_exposure_diagnostics.csv. Use primary lag 6, with 3 and 12 as checks. Estimate E, M, C, ME, CE and MC directly. Report dates, sample size and the minimum of 36 complete months. Do not infer significance for missing proxies, short samples, collinearity, constant outcomes or perfect fits. Intercepts use fractions per month. Betas measure sensitivities. Do not interpret a raw-return intercept as proven alpha.
+
+## Readable report and Python-only mode
+
+Run the local Python interpreter with `stata/report.py --run-dir RUN --verified-dir VERIFIED --output-dir NEW` after verification. The installed path is `assets/stata/report.py`. This validates the result fingerprints, invokes native Stata for tables and interval plotting, and writes tables.html plus report_manifest.json. Omit --verified-dir when Stata is unavailable to create a Python performance-only report explicitly marked not_run. If an explicit batch fails validation, stop and explain the problem. Do not substitute unverified statistics. Both modes require a --decompose or --exposure export and a new directory outside the inputs.
