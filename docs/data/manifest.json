@@ -1,0 +1,20 @@
+{
+  "schema": "etf-derived-review-v1",
+  "status": "research_artifact",
+  "source_run_manifest_sha256": "80496826b7c646f5e6ad87f2a4a445d7f7a4fad880f47cb0e371e515784c3e1e",
+  "private_raw_inputs_bundled": false,
+  "files": {
+    "extreme_days.csv": "9244bd69e465335d104711f5b8f5794ea25259f76a325ad8e952bc21e8a25f3e",
+    "independent-verification.json": "53f1a2f726d11a3b16d4674cddbfb03ef28bc9398482daa23a38ad16a07799f9",
+    "performance.csv": "3c7a9d438bbda8447cb8c89b4bbee6921175955bd0fba3582aa529ac930966f4",
+    "prior_trial_recheck.csv": "0f0b60e4827ebfe44c2145055a0455b779e595cfa92d47dba38af26a30106366",
+    "regime_tail.csv": "2b110c366c5ad4e7a783e506f0a3093a3bbc2fc64055da7a09d0e1c21b31ea40",
+    "same_day_floor.csv": "9939aea905206abb11918788d0a74e45377175e08f5adc1694288af431b0e6ea",
+    "same_day_summary.csv": "00874796d0d2a7d2d8526e5b1d442c926abd13b620051e8b6b62c3762fc7bac1",
+    "stata_performance.csv": "a8dfa1abcd09eb444e84969557c705728f936f9a1f40c428b48c8461949ec4cd",
+    "stata_same_day.csv": "320aefef826b563a58b684a1c57593e66e85f41d3db8bfa733758ea7802c4b57",
+    "stata_tail.csv": "f30fe0229ad9909eccbefe84bb21f51fa6297e2c43f8d05fcbb78907124d5662",
+    "tail_summary.csv": "de6b6c0cd30a3ed10c94519d8886978e4c425455a0472718f7dd50d360941783",
+    "verification.json": "ec3112124c485d3a73d14f9fcceb4abf6bf49ce8c985aa89281f3622db0fb0d9"
+  }
+}
